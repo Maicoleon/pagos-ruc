@@ -24,7 +24,6 @@ const NOMBRE_ESTADO = {
   "vencido": "Vencido",
   "sin-fecha": "Sin fecha"
 };
-const PRIMER_ANIO = 2023;
 
 const contenido = document.getElementById("contenido");
 const aviso = document.getElementById("aviso");
@@ -557,7 +556,7 @@ function pasosPegar() {
     if (texto.trim()) recibirPegado(texto);
   });
   return [
-    crear("p", {}, "Cuando salga el resultado, mantén el dedo sobre un texto, toca \"Seleccionar todo\" y \"Copiar\". Luego vuelve aquí."),
+    crear("p", {}, "Cuando salga el resultado, mantén el dedo sobre un texto, toca \"Seleccionar todo\" y \"Copiar\". Luego vuelve aquí: si los meses no se actualizan solos, toca el botón."),
     boton("Pegar resultado de SUNAT", async () => {
       let texto;
       try {
@@ -574,6 +573,40 @@ function pasosPegar() {
   ];
 }
 
+const MARCA_SUNAT = "pagos-ruc-fue-a-sunat";
+const PLAZO_SUNAT = 30 * 60 * 1000;
+let ultimoPegado = "";
+let leyendo = false;
+
+function enlaceConsulta() {
+  const enlace = enlaceExterno("Abrir consulta en SUNAT", SUNAT_URL_CONSULTA, "boton principal");
+  enlace.addEventListener("click", () => sessionStorage.setItem(MARCA_SUNAT, String(Date.now())));
+  return enlace;
+}
+
+// Al volver de SUNAT, lee solo lo copiado. Únicamente si la persona ya dio permiso con el botón
+// y abrió SUNAT desde aquí hace poco. Lo que no sea un resultado se ignora.
+async function leerAlVolver() {
+  if (!esCelular || leyendo || !datos || document.hidden || !document.hasFocus()) return;
+  if (!(Date.now() - Number(sessionStorage.getItem(MARCA_SUNAT)) < PLAZO_SUNAT)) return;
+  leyendo = true;
+  try {
+    const permiso = await navigator.permissions.query({ name: "clipboard-read" });
+    if (permiso.state !== "granted") return;
+    const texto = await navigator.clipboard.readText();
+    if (texto === ultimoPegado) return;
+    const resultado = leerResultado(texto);
+    if (resultado?.desde && resultado.ultimoDigito !== null) recibirPegado(texto);
+  } catch {
+    // Este celular no lo permite (por ejemplo, iPhone): queda el botón.
+  } finally {
+    leyendo = false;
+  }
+}
+
+window.addEventListener("focus", leerAlVolver);
+document.addEventListener("visibilitychange", leerAlVolver);
+
 // Del texto solo se usan los meses, los pagos y el último dígito del RUC. No se guarda.
 function recibirPegado(texto) {
   const resultado = leerResultado(texto);
@@ -582,6 +615,7 @@ function recibirPegado(texto) {
   } else if (resultado.ultimoDigito === null || !resultado.desde) {
     avisar("Falta la parte de arriba del resultado, donde sale el RUC. Toca \"Seleccionar todo\" antes de copiar.");
   } else {
+    ultimoPegado = texto;
     consultas.set(`pegado-${Date.now()}`, resultado);
     procesarConsultas();
   }
@@ -596,7 +630,7 @@ function verConsultar(hoy, persona) {
         (esCelular ? "." : " y luego \"Analizar a detalle\".")),
       crear("p", { class: "suave" }, "Si no llegas ahí, busca en el menú \"Consulta general\"." +
         (esCelular ? "" : " El panel para analizar necesita la extensión y solo sale en la computadora.")),
-      enlaceExterno("Abrir consulta en SUNAT", SUNAT_URL_CONSULTA, "boton principal"),
+      enlaceConsulta(),
       ...(esCelular ? pasosPegar() : [crear("p", { id: "conexion" }, textoConexion())])),
     seccionLista(persona, hoy),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
@@ -684,11 +718,31 @@ function procesarConsultas() {
     }));
 }
 
+// ¿El primer mes ya salió de una consulta? Las versiones anteriores no lo anotaban,
+// pero sus pagos leídos en SUNAT llevan el número de orden.
+const vieneDeConsulta = (persona) => persona.desdeConsulta ??
+  datos.pagos.some((p) => p.personaId === persona.id && /^Orden \d/.test(p.operacion));
+
+// La primera consulta decide desde qué mes se cuenta. Las siguientes solo pueden agregar
+// meses anteriores: así, consultar un solo mes no esconde una deuda que ya se conocía.
+function anotarRevisados(persona, desde, hasta) {
+  if (vieneDeConsulta(persona)) {
+    return { ...marcarRevisados(persona, desde, hasta), desdeConsulta: true };
+  }
+  const { sinRevisar, ...resto } = persona;
+  let nueva = marcarRevisados({ ...resto, desde: hoyLima().slice(0, 7) }, desde, hasta);
+  // Los meses que la persona marcó como no pagados se siguen contando.
+  for (const { personaId, periodo } of datos.corregidos ?? []) {
+    if (personaId === persona.id) nueva = marcarRevisados(nueva, periodo, periodo);
+  }
+  return { ...nueva, desdeConsulta: true };
+}
+
 function actualizarSolo(id, resultado, guardada) {
   let persona = { ...guardada, digitoRuc: Number(resultado.ultimoDigito) };
   const meses = analizar(resultado, persona, datos.pagos, hoyLima());
   if (esCompleto(resultado) && meses.length) {
-    persona = marcarRevisados(persona, meses[0].periodo, meses.at(-1).periodo);
+    persona = anotarRevisados(persona, meses[0].periodo, meses.at(-1).periodo);
   }
   const vencidos = meses.filter((m) => m.estado === "vencido" && !m.anotado);
   const pagados = meses.filter((m) => m.tipo === "pagado" && !m.anotado);
@@ -787,13 +841,7 @@ function opciones(lista, elegido) {
     crear("option", { value: valor, selected: valor === elegido }, texto));
 }
 
-function camposPersona(persona, hoy) {
-  const [anio, mes] = persona.desde.split("-");
-  const ultimoAnio = Math.max(Number(hoy.slice(0, 4)) + 1, Number(anio));
-  const primerAnio = Math.min(PRIMER_ANIO, Number(anio));
-  const anios = [];
-  for (let a = primerAnio; a <= ultimoAnio; a++) anios.push([String(a), String(a)]);
-  const meses = MESES.map((nombre, i) => [String(i + 1).padStart(2, "0"), nombre]);
+function camposPersona(persona) {
   const digitos = [["", "Elegir"], ...Array.from({ length: 10 }, (_, i) => [String(i), String(i)])];
   const { id } = persona;
 
@@ -807,19 +855,27 @@ function camposPersona(persona, hoy) {
     crear("label", { for: `${id}-digito` }, "Último dígito del RUC"),
     crear("select", { id: `${id}-digito`, name: `${id}-digito` },
       ...opciones(digitos, persona.digitoRuc === null ? "" : String(persona.digitoRuc))),
-    crear("label", { for: `${id}-mes` }, "Primer mes que falta pagar"),
-    crear("div", { class: "fila" },
-      crear("select", { id: `${id}-mes`, name: `${id}-mes`, "aria-describedby": `${id}-ayuda` },
-        ...opciones(meses, mes)),
-      crear("select", { name: `${id}-anio`, "aria-label": `Año del primer mes de ${persona.nombre}` },
-        ...opciones(anios, anio))),
-    crear("p", { class: "suave", id: `${id}-ayuda` },
-      "La app cuenta los pagos que faltan desde este mes."));
+    ...inicioDesdeConsulta(persona));
 }
 
-function verAjustes(hoy) {
+// El primer mes no se escribe: sale de lo que se consultó en SUNAT.
+function inicioDesdeConsulta(persona) {
+  if (!vieneDeConsulta(persona)) {
+    return [crear("p", { class: "suave" }, "El primer mes se completará solo con tu próxima consulta en SUNAT.")];
+  }
+  const texto = crear("p", { role: "status" },
+    `Meses revisados desde ${nombrePeriodo(persona.desde)}, según tu consulta en SUNAT.`);
+  const cambiar = boton("Empezar desde otro mes", () => {
+    if (!aplicar(cambiarPersona(datos, persona.id, (p) => ({ ...p, desdeConsulta: false })))) return;
+    texto.textContent = "Listo. Haz una consulta en SUNAT y elige en \"Desde\" el mes en que quieres empezar.";
+    cambiar.remove();
+  }, { "aria-label": `Empezar desde otro mes con ${persona.nombre}` });
+  return [texto, cambiar];
+}
+
+function verAjustes() {
   const formulario = crear("form", {},
-    ...datos.personas.map((p) => camposPersona(p, hoy)),
+    ...datos.personas.map((p) => camposPersona(p)),
     crear("button", { class: "boton principal", type: "submit" }, "Guardar"));
   formulario.addEventListener("submit", (evento) => {
     evento.preventDefault();
@@ -914,14 +970,10 @@ function guardarAjustes(campos) {
     ...datos,
     personas: datos.personas.map((p) => {
       const digito = campos.get(`${p.id}-digito`);
-      const desde = `${campos.get(`${p.id}-anio`)}-${campos.get(`${p.id}-mes`)}`;
-      const { sinRevisar, ...resto } = p;
       return {
-        // Si se elige otro mes de inicio, se cuentan todos los meses desde ahí.
-        ...(desde === p.desde ? p : resto),
+        ...p,
         nombre: campos.get(`${p.id}-nombre`).trim() || p.nombre,
-        digitoRuc: digito === "" ? null : Number(digito),
-        desde
+        digitoRuc: digito === "" ? null : Number(digito)
       };
     })
   };

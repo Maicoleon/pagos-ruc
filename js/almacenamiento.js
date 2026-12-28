@@ -36,6 +36,7 @@ function esPersona(p) {
     PERIODO.test(p.desde) &&
     (p.sinRevisar === undefined ||
       (Array.isArray(p.sinRevisar) && p.sinRevisar.every((m) => PERIODO.test(m)))) &&
+    (p.desdeConsulta === undefined || typeof p.desdeConsulta === "boolean") &&
     (p.digitoRuc === null ||
       (Number.isInteger(p.digitoRuc) && p.digitoRuc >= 0 && p.digitoRuc <= 9));
 }
@@ -67,9 +68,10 @@ export function leerCopia(texto) {
   if (!datos.pagos.every((p) => ids.has(p.personaId))) return null;
   const copia = {
     version: 1,
-    personas: datos.personas.map(({ id, nombre, digitoRuc, desde, sinRevisar }) => ({
+    personas: datos.personas.map(({ id, nombre, digitoRuc, desde, sinRevisar, desdeConsulta }) => ({
       id, nombre: nombre.trim().slice(0, 30), digitoRuc, desde,
-      ...(sinRevisar?.length ? { sinRevisar } : {})
+      ...(sinRevisar?.length ? { sinRevisar } : {}),
+      ...(desdeConsulta === undefined ? {} : { desdeConsulta })
     })),
     pagos: datos.pagos.map(({ personaId, periodo, fechaPago, monto, operacion }) =>
       ({ personaId, periodo, fechaPago, monto, operacion: operacion.slice(0, 30) }))
