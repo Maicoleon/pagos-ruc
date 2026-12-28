@@ -1,0 +1,5 @@
+# Copias de datos personales y archivos del editor
+pagos-ruc-*.json
+*.ics
+.vscode/
+.claude/

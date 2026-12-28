@@ -1,0 +1,76 @@
+// Crea el archivo .ics con avisos para el calendario del celular.
+import { CRONOGRAMA } from "./cronograma.js";
+import { estadoPeriodo, fechaCorta, nombrePeriodo, sumarDias } from "./fechas.js";
+
+const DIAS_ANTES = [7, 1];
+// 9:00 de la mañana en Lima, que está siempre 5 horas detrás de UTC.
+const HORA_INICIO = "T140000Z";
+const HORA_FIN = "T141500Z";
+
+const sinGuiones = (fecha) => fecha.replaceAll("-", "");
+
+const escapar = (texto) => texto
+  .replace(/[\\;,]/g, "\\$&")
+  .replace(/\r\n|\r|\n/g, "\\n");
+
+// El formato permite 75 bytes por línea. Lo que sobra sigue en otra que empieza con un espacio.
+function doblar(linea) {
+  const bytes = (texto) => new TextEncoder().encode(texto).length;
+  const partes = [];
+  let actual = "";
+  for (const letra of linea) {
+    if (bytes(actual + letra) > 75) {
+      partes.push(actual);
+      actual = " ";
+    }
+    actual += letra;
+  }
+  return [...partes, actual].join("\r\n");
+}
+
+// Avisos de hoy en adelante, solo de meses sin pagar y con fecha oficial.
+export function avisosPendientes(personas, pagos, hoy) {
+  const avisos = [];
+  for (const persona of personas) {
+    if (persona.digitoRuc === null) continue;
+    const pagados = new Set(
+      pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo)
+    );
+    for (const periodo of Object.keys(CRONOGRAMA)) {
+      if (periodo < persona.desde || pagados.has(periodo)) continue;
+      const { vence } = estadoPeriodo(periodo, persona.digitoRuc, false, hoy);
+      for (const dias of DIAS_ANTES) {
+        const fecha = sumarDias(vence, -dias);
+        if (fecha >= hoy) avisos.push({ persona, periodo, vence, dias, fecha });
+      }
+    }
+  }
+  return avisos;
+}
+
+export function crearICS(avisos) {
+  const creado = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+  const lineas = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pagos RUC Familia//ES", "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH"
+  ];
+  for (const { persona, periodo, vence, dias, fecha } of avisos) {
+    const cuando = dias === 1 ? "vence mañana" : `vence en ${dias} días`;
+    const titulo = escapar(`Pago RUC de ${persona.nombre}: ${cuando}`);
+    lineas.push(
+      "BEGIN:VEVENT",
+      // El mismo aviso conserva su UID, para que el calendario pueda reconocerlo si se repite.
+      `UID:${persona.id}-${periodo}-${dias}d@pagos-ruc`,
+      `DTSTAMP:${creado}`,
+      `DTSTART:${sinGuiones(fecha)}${HORA_INICIO}`,
+      `DTEND:${sinGuiones(fecha)}${HORA_FIN}`,
+      `SUMMARY:${titulo}`,
+      `DESCRIPTION:${escapar(`Periodo ${nombrePeriodo(periodo)}. Vence el ${fechaCorta(vence)}. Si ya pagaste, ignora este aviso.`)}`,
+      "TRANSP:TRANSPARENT",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${titulo}`, "TRIGGER:PT0S", "END:VALARM",
+      "END:VEVENT"
+    );
+  }
+  lineas.push("END:VCALENDAR");
+  return lineas.map(doblar).join("\r\n") + "\r\n";
+}
