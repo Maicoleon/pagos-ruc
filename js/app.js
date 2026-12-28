@@ -343,7 +343,8 @@ function seccionLista(persona, hoy) {
   const pintar = (enfocar) => {
     seccion.replaceChildren(
       crear("h2", {}, "2. Checklist de meses"),
-      crear("p", { class: "suave" }, "Elige un año. Se actualiza sola cuando tocas \"Analizar a detalle\" en SUNAT."),
+      crear("p", { class: "suave" }, "Elige un año. Se actualiza sola cuando " +
+        (esCelular ? "pegas el resultado de SUNAT." : "tocas \"Analizar a detalle\" en SUNAT.")),
       crear("div", { class: "anios" }, ...anios.map((anio) => boton(anio, () => {
         lista = { anio: lista.anio === anio ? null : anio, editando: false };
         pintar(`[data-anio="${anio}"]`);
@@ -545,15 +546,58 @@ function verPreguntar(hoy, persona) {
   ];
 }
 
+// En el celular no hay extensión: la persona copia el resultado de SUNAT y lo pega aquí.
+function pasosPegar() {
+  const campo = crear("textarea", { id: "pegado", rows: "3", autocomplete: "off" });
+  const manual = crear("div", { hidden: true },
+    crear("label", { for: "pegado" }, "Mantén el dedo en el recuadro y elige Pegar"), campo);
+  campo.addEventListener("input", () => {
+    const texto = campo.value;
+    campo.value = "";
+    if (texto.trim()) recibirPegado(texto);
+  });
+  return [
+    crear("p", {}, "Cuando salga el resultado, mantén el dedo sobre un texto, toca \"Seleccionar todo\" y \"Copiar\". Luego vuelve aquí."),
+    boton("Pegar resultado de SUNAT", async () => {
+      let texto;
+      try {
+        texto = await navigator.clipboard.readText();
+      } catch {
+        // Sin permiso para leer lo copiado, se pega a mano.
+        manual.hidden = false;
+        campo.focus();
+        return;
+      }
+      recibirPegado(texto);
+    }),
+    manual
+  ];
+}
+
+// Del texto solo se usan los meses, los pagos y el último dígito del RUC. No se guarda.
+function recibirPegado(texto) {
+  const resultado = leerResultado(texto);
+  if (!resultado) {
+    avisar("Lo que copiaste no es el resultado de SUNAT. Copia toda la página del resultado e inténtalo otra vez.");
+  } else if (resultado.ultimoDigito === null || !resultado.desde) {
+    avisar("Falta la parte de arriba del resultado, donde sale el RUC. Toca \"Seleccionar todo\" antes de copiar.");
+  } else {
+    consultas.set(`pegado-${Date.now()}`, resultado);
+    procesarConsultas();
+  }
+}
+
 function verConsultar(hoy, persona) {
   return [
     crear("h1", { tabindex: "-1" }, `Meses de ${persona.nombre}`),
     crear("section", { class: "tarjeta" },
       crear("h2", {}, "1. Consulta en SUNAT"),
-      crear("p", {}, "Inicia sesión, elige el formulario 1611, los meses \"Desde\" y \"Hasta\", y el importe mayor o igual a cero. Toca \"Buscar\" y luego \"Analizar a detalle\"."),
-      crear("p", { class: "suave" }, "Si no llegas ahí, busca en el menú \"Consulta general\". El panel para analizar necesita la extensión y solo sale en la computadora."),
+      crear("p", {}, "Inicia sesión, elige el formulario 1611, los meses \"Desde\" y \"Hasta\", y el importe mayor o igual a cero. Toca \"Buscar\"" +
+        (esCelular ? "." : " y luego \"Analizar a detalle\".")),
+      crear("p", { class: "suave" }, "Si no llegas ahí, busca en el menú \"Consulta general\"." +
+        (esCelular ? "" : " El panel para analizar necesita la extensión y solo sale en la computadora.")),
       enlaceExterno("Abrir consulta en SUNAT", SUNAT_URL_CONSULTA, "boton principal"),
-      crear("p", { id: "conexion" }, textoConexion())),
+      ...(esCelular ? pasosPegar() : [crear("p", { id: "conexion" }, textoConexion())])),
     seccionLista(persona, hoy),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
   ];
@@ -583,7 +627,7 @@ let conectada = false;           // ¿la extensión respondió en esta pestaña?
 const esCelular = /Android|iPhone|iPad/i.test(navigator.userAgent);
 const textoConexion = () => (conectada
   ? "✅ Extensión conectada: los meses se actualizan solos."
-  : esCelular ? "En el celular, marca los meses abajo con Editar." : "⚠️ Extensión no conectada: los meses no se actualizarán solos en este navegador. Si ya la instalaste, recarga esta página.");
+  : "⚠️ Extensión no conectada: los meses no se actualizarán solos en este navegador. Si ya la instalaste, recarga esta página.");
 
 const consultas = new Map();     // las que faltan procesar, por id
 const consultasVistas = new Set();

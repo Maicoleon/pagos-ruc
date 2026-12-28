@@ -101,6 +101,7 @@ Se abre con **Ver meses**, en Inicio.
 - Los meses que nadie consultó salen como "Sin revisar" y no cuentan como faltantes. Se guardan en `sinRevisar`, dentro de cada persona.
 - La extensión de navegador (`manifest.json` y carpeta `extension/`) reconoce el resultado de la "Consulta general" y muestra un panel con dos opciones: **Quedarme aquí**, que no hace nada, y **Analizar a detalle**, que lo explica ahí mismo y actualiza la checklist de la app.
 - La extensión solo lee. No hace clics, no llena campos, no funciona en la página de inicio de sesión y no envía nada por internet. Del RUC conserva el último dígito.
+- En el celular no hay extensión: se copia el resultado de SUNAT y se toca **Pegar resultado de SUNAT**. El texto copiado no se guarda ni se envía.
 - La extensión se conecta sola a las pestañas de la app que ya estaban abiertas. La pantalla de meses dice si está conectada.
 - Si la persona desmarca un mes, la actualización automática no lo vuelve a marcar.
 - Un pago marcado desde la checklist tiene `"fechaPago": null`. Los meses desmarcados se guardan en `corregidos`.
