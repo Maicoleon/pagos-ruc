@@ -224,7 +224,8 @@ El registro de `pagos` es un ejemplo: la app debe iniciar con `"pagos": []`. Sol
 - [x] **Fase 2:** flujo de pago, "Ya pagué" e historial.
 - [x] **Fase 3:** exportar, importar y recordatorio `.ics`.
 - [x] **Fase 4, preparación:** ícono, instalación y uso sin internet.
-- [ ] **Fase 4, publicación:** GitHub Pages, agregar la dirección a `manifest.json` y probar en el celular.
+- [x] **Fase 4, publicación:** https://maicoleon.github.io/pagos-ruc/ (28/12/2026), con su dirección en `manifest.json`.
+- [ ] **Fase 4, celulares:** instalar y probar en el celular del usuario y después en los de papá y mamá.
 - [ ] **Después:** widget e historial compartido.
 
 ## 11. Pruebas de aceptación
