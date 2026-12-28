@@ -103,7 +103,8 @@ Se abre con **Ver meses**, en Inicio.
 - La extensión solo lee. No hace clics, no llena campos, no funciona en la página de inicio de sesión y no envía nada por internet. Del RUC conserva el último dígito.
 - En el celular no hay extensión: se copia el resultado de SUNAT y se toca **Pegar resultado de SUNAT**. Si ya se dio permiso y SUNAT se abrió desde la app hace menos de 30 minutos, se lee solo al volver. El texto copiado no se guarda ni se envía.
 - La extensión se conecta sola a las pestañas de la app que ya estaban abiertas. La pantalla de meses dice si está conectada.
-- Si la persona desmarca un mes, la actualización automática no lo vuelve a marcar.
+- Si la persona desmarca un mes, solo se vuelve a marcar si una consulta de SUNAT muestra su pago.
+- Un mes que SUNAT muestra pero no se pudo leer, o que es de otro formulario, queda "Sin revisar". Nunca se dice que falta. Tampoco si la copia está cortada.
 - Un pago marcado desde la checklist tiene `"fechaPago": null`. Los meses desmarcados se guardan en `corregidos`.
 - Instalación: `brave://extensions` o `chrome://extensions`, activar **Modo de desarrollador**, **Cargar descomprimida** y elegir la carpeta del proyecto. Solo funciona en la computadora.
 - Al publicar la app, agregar su dirección en `matches` de `manifest.json`.

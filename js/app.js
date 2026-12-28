@@ -374,7 +374,7 @@ function seccionLista(persona, hoy) {
       procesarConsultas();
     };
     const formulario = crear("form", {},
-      crear("p", { class: "suave" }, "Marca los meses pagados. Si quitas una marca, no se volverá a poner sola."),
+      crear("p", { class: "suave" }, "Marca los meses pagados. Si quitas una marca, solo volverá si SUNAT muestra el pago."),
       crear("ul", { class: "meses lista" }, ...meses.map((mes) => crear("li", {},
         crear("label", { class: "casilla" },
           crear("input", { type: "checkbox", name: "pagado", value: mes.periodo, checked: mes.estado === "pagado" }),
@@ -744,17 +744,24 @@ function actualizarSolo(id, resultado, guardada) {
   if (esCompleto(resultado) && meses.length) {
     persona = anotarRevisados(persona, meses[0].periodo, meses.at(-1).periodo);
   }
-  const vencidos = meses.filter((m) => m.estado === "vencido" && !m.anotado);
-  const pagados = meses.filter((m) => m.tipo === "pagado" && !m.anotado);
-  const nuevos = pagados.filter((m) => !fueCorregido(datos, persona.id, m.periodo));
-  const corregidos = pagados.filter((m) => !nuevos.includes(m));
-  const soloEnApp = meses.filter((m) => m.tipo !== "pagado" && m.anotado);
+  // Lo que no se pudo leer bien no cuenta como faltante: queda sin revisar.
+  const dudosos = meses.filter((m) => m.tipo === "incompleto" && !m.anotado);
+  if (dudosos.length) {
+    const sinRevisar = new Set([...(persona.sinRevisar ?? []), ...dudosos.map((m) => m.periodo)]);
+    persona = { ...persona, sinRevisar: [...sinRevisar].sort() };
+  }
+  const vencidos = meses.filter((m) => m.estado === "vencido" && !m.anotado && !dudosos.includes(m));
+  const nuevos = meses.filter((m) => m.tipo === "pagado" && !m.anotado);
+  const corregidos = nuevos.filter((m) => fueCorregido(datos, persona.id, m.periodo));
+  const soloEnApp = meses.filter((m) => !["pagado", "incompleto"].includes(m.tipo) && m.anotado);
 
   const partes = [`Consulta de SUNAT de ${persona.nombre}:`];
   partes.push(nuevos.length ? `se marcó como pagado ${listaMeses(nuevos)}.` : "no hay pagos nuevos.");
   if (vencidos.length) partes.push(`Falta pagar ${listaMeses(vencidos)}.`);
   if (soloEnApp.length) partes.push(`⚠️ SUNAT no muestra el pago de ${listaMeses(soloEnApp)}, que aquí figura como pagado.`);
-  if (corregidos.length) partes.push(`⚠️ SUNAT sí muestra el pago de ${listaMeses(corregidos)}, que tú corregiste como no pagado.`);
+  if (corregidos.length) partes.push(`Habías quitado la marca de ${listaMeses(corregidos)}, pero SUNAT muestra el pago.`);
+  if (dudosos.length) partes.push(`⚠️ SUNAT muestra ${listaMeses(dudosos)}, pero no se pudo leer bien. Revísalo ahí y márcalo con Editar.`);
+  if (resultado.cortado) partes.push("⚠️ La copia está cortada, así que no sabemos qué meses faltan. Toca \"Seleccionar todo\" y copia otra vez.");
   if (resultado.variasPaginas) partes.push("⚠️ El resultado tiene varias páginas. Busca menos meses por vez para no dejar ninguno fuera.");
   if (!resultado.incluyeFormulario) partes.push("⚠️ Buscaste otro formulario. Elige el 1611.");
 
