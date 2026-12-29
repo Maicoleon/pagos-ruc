@@ -6,7 +6,7 @@ import {
 import { SUNAT_URL, SUNAT_URL_CONSULTA, PASOS, AYUDA_FORMULARIO } from "./config.js";
 import {
   MESES, cuantos, hoyLima, nombrePeriodo, fechaCorta, fechaLarga, estadoPeriodo,
-  marcarRevisados, periodosDe, periodosHistorial, mesesQueFaltan
+  estaActivo, inicioDe, marcarRevisados, periodosDe, periodosHistorial, mesesQueFaltan
 } from "./fechas.js";
 import {
   leerResultado, analizar, esCompleto, detalleMes, listaMeses
@@ -209,7 +209,7 @@ function tarjetaFaltan(persona, hoy) {
   return crear("section", { class: "tarjeta" },
     tituloPersona(persona),
     resumen,
-    crear("p", { class: "suave" }, `Revisado desde ${nombrePeriodo(persona.desde)}`),
+    crear("p", { class: "suave" }, `Revisado desde ${nombrePeriodo(inicioDe(persona))}`),
     ...grupoMeses("Vencidos", persona, vencidos),
     ...grupoMeses("Sin fecha conocida", persona, sinFecha),
     ...grupoMeses("Todavía a tiempo", persona, aTiempo));
@@ -330,7 +330,7 @@ function detalleLista(persona, mes) {
   return `${textoPagado(fechaPago)}.`;
 }
 
-// Los 12 meses de un año, también los que la app todavía no controla.
+// Los meses de un año, también los que la app todavía no controla.
 function mesesDelAnio(persona, anio, hoy) {
   const conocidos = new Map(
     periodosHistorial(persona, datos.pagos, hoy).map((m) => [m.periodo, m]));
@@ -338,14 +338,14 @@ function mesesDelAnio(persona, anio, hoy) {
     const periodo = `${anio}-${String(i + 1).padStart(2, "0")}`;
     const estado = periodo > hoy.slice(0, 7) ? "futuro" : "sin-revisar";
     return { periodo, estado, ...conocidos.get(periodo), nombre };
-  });
+  }).filter((mes) => estaActivo(persona, mes.periodo));
 }
 
 function seccionLista(persona, hoy) {
   const anios = [...new Set([
     ...ANIOS_LISTA, hoy.slice(0, 4),
     ...periodosHistorial(persona, datos.pagos, hoy).map((m) => m.periodo.slice(0, 4))
-  ])].sort();
+  ])].filter((anio) => estaActivo(persona, `${anio}-12`)).sort();
   const seccion = crear("section", { class: "tarjeta" });
 
   const pintar = (enfocar) => {
@@ -637,7 +637,8 @@ function anotarRevisados(persona, desde, hasta) {
 
 function actualizarSolo(id, resultado, guardada) {
   let persona = { ...guardada, digitoRuc: Number(resultado.ultimoDigito) };
-  const meses = analizar(resultado, persona, datos.pagos, hoyLima());
+  const meses = analizar(resultado, persona, datos.pagos, hoyLima())
+    .filter((m) => estaActivo(persona, m.periodo));
   if (esCompleto(resultado) && meses.length) {
     persona = anotarRevisados(persona, meses[0].periodo, meses.at(-1).periodo);
   }
@@ -751,22 +752,60 @@ function camposPersona(persona) {
     crear("label", { for: `${id}-digito` }, "Último dígito del RUC"),
     crear("select", { id: `${id}-digito`, name: `${id}-digito` },
       ...opciones(digitos, persona.digitoRuc === null ? "" : String(persona.digitoRuc))),
-    ...inicioDesdeConsulta(persona));
+    seccionActivacion(persona.id));
 }
 
 // El primer mes no se escribe: sale de lo que se consultó en SUNAT.
-function inicioDesdeConsulta(persona) {
-  if (!vieneDeConsulta(persona)) {
-    return [crear("p", { class: "suave" }, "El primer mes se completará solo con tu próxima consulta en SUNAT.")];
-  }
-  const texto = crear("p", { role: "status" },
-    `Meses revisados desde ${nombrePeriodo(persona.desde)}, según tu consulta en SUNAT.`);
-  const cambiar = boton("Empezar desde otro mes", () => {
-    if (!aplicar(cambiarPersona(datos, persona.id, (p) => ({ ...p, desdeConsulta: false })))) return;
-    texto.textContent = "Listo. Haz una consulta en SUNAT y elige en \"Desde\" el mes en que quieres empezar.";
-    cambiar.remove();
-  }, { class: "boton sereno", "aria-label": `Empezar desde otro mes con ${persona.nombre}` });
-  return [texto, cambiar];
+const textoInicio = (persona) => (vieneDeConsulta(persona)
+  ? `Meses revisados desde ${nombrePeriodo(inicioDe(persona))}, según tu consulta en SUNAT.`
+  : "Los meses se completarán con tu próxima consulta en SUNAT.");
+
+// Mes en que se activó el RUC. Se guarda al momento, sin tocar lo que se esté escribiendo en Ajustes.
+function seccionActivacion(personaId) {
+  const caja = crear("div", { class: "activacion" });
+  const pintar = (mensaje = "", abierto = false) => {
+    const persona = datos.personas.find((p) => p.id === personaId);
+    const { activacion } = persona;
+    const guardarMes = (valor, texto) => {
+      const cambio = ({ activacion: _, ...resto }) => (valor ? { ...resto, activacion: valor } : resto);
+      if (aplicar(cambiarPersona(datos, personaId, cambio))) pintar(texto);
+    };
+    const abrir = boton(activacion ? `Mes de activación: ${nombrePeriodo(activacion)}` : "Poner mes de activación",
+      () => pintar("", !abierto), { class: "boton sereno", "aria-expanded": String(abierto) });
+    caja.replaceChildren(
+      crear("p", { class: "suave" }, textoInicio(persona)),
+      abrir,
+      ...(abierto ? [editor(persona, guardarMes)] : []),
+      crear("p", { role: "status", class: "bien" }, mensaje));
+    if (abierto) caja.querySelector("select").focus();
+    else if (mensaje) abrir.focus();
+  };
+
+  const editor = (persona, guardarMes) => {
+    const actual = hoyLima().slice(0, 7);
+    const [anio, mes] = (persona.activacion ?? actual).split("-");
+    const anios = [];
+    for (let a = Number(actual.slice(0, 4)); a >= 2010; a--) anios.push([String(a), String(a)]);
+    const elMes = crear("select", { "aria-label": `Mes de activación de ${persona.nombre}` },
+      ...opciones(MESES.map((nombre, i) => [String(i + 1).padStart(2, "0"), nombre]), mes));
+    const elAnio = crear("select", { "aria-label": `Año de activación de ${persona.nombre}` }, ...opciones(anios, anio));
+    const error = crear("p", { class: "deuda", role: "alert" });
+    return crear("div", {},
+      crear("p", {}, "¿Qué mes se activó el RUC? Los meses anteriores dejarán de salir."),
+      crear("div", { class: "fila" }, elMes, elAnio),
+      error,
+      boton("Guardar mes", () => {
+        const elegido = `${elAnio.value}-${elMes.value}`;
+        if (elegido > actual) error.textContent = "Ese mes todavía no llega.";
+        else guardarMes(elegido, `Listo. Ya no salen los meses antes de ${nombrePeriodo(elegido)}.`);
+      }, { class: "boton principal" }),
+      ...(persona.activacion
+        ? [boton("Quitar mes de activación", () => guardarMes(null, "Listo. Vuelven a salir todos los meses."))]
+        : []));
+  };
+
+  pintar();
+  return caja;
 }
 
 function verAjustes() {

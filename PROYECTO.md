@@ -71,7 +71,7 @@ Por cada RUC, los meses sin pagar:
 
 - Resumen: cuántos pagos vencidos faltan y desde qué mes.
 - Lista de meses, separada en vencidos, sin fecha conocida y todavía a tiempo.
-- Se cuenta desde el primer mes de la primera consulta en SUNAT hasta el mes actual. Las consultas siguientes solo agregan meses anteriores. Para cambiarlo: Ajustes, **Empezar desde otro mes**, y otra consulta.
+- Se cuenta desde el primer mes de la primera consulta en SUNAT hasta el mes actual. Las consultas siguientes solo agregan meses anteriores. Si hay mes de activación, los meses anteriores no se muestran ni se cuentan.
 
 ### Pagar
 
@@ -119,7 +119,7 @@ Se abre con **Ver meses**, en Inicio.
 
 ### Ajustes
 
-- Nombre, último dígito del RUC y primer periodo a controlar, por persona.
+- Nombre, último dígito del RUC y mes de activación, por persona. El mes de activación (`activacion`) oculta los meses anteriores en toda la app; los pagos ya anotados no se borran y vuelven si se quita.
 - Exportar e importar una copia de los datos en JSON.
 - Recordatorio del próximo pago de cada persona, 7 días y 1 día antes. No incluye los vencidos. En Android abre Google Calendar con el aviso escrito; en iPhone y computadora descarga un `.ics`.
 

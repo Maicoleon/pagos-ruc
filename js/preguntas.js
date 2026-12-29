@@ -1,11 +1,12 @@
 // Preguntas frecuentes. Se responden solo con lo que está anotado en la app.
 import { PASOS } from "./config.js";
 import { listaMeses } from "./consulta.js";
-import { cuantos, fechaCorta, mesesQueFaltan, nombrePeriodo } from "./fechas.js";
+import { cuantos, estaActivo, fechaCorta, inicioDe, mesesQueFaltan, nombrePeriodo } from "./fechas.js";
 
 const soles = (monto) => `S/ ${monto.toFixed(2)}`;
 
-const pagosDe = (persona, pagos) => pagos.filter((p) => p.personaId === persona.id)
+const pagosDe = (persona, pagos) => pagos
+  .filter((p) => p.personaId === persona.id && estaActivo(persona, p.periodo))
   .sort((a, b) => a.periodo.localeCompare(b.periodo));
 
 function sobreFaltantes(persona, pagos, hoy) {
@@ -15,9 +16,10 @@ function sobreFaltantes(persona, pagos, hoy) {
     : `${persona.nombre} no tiene meses vencidos entre los que están anotados.`];
   if (aTiempo.length) partes.push(`Todavía a tiempo: ${listaMeses(aTiempo)}.`);
   if (sinFecha.length) partes.push(`Sin pago y sin fecha conocida: ${listaMeses(sinFecha)}.`);
-  partes.push(`Cuento desde ${nombrePeriodo(persona.desde)}.`);
-  if (persona.sinRevisar?.length) {
-    partes.push(`Faltan revisar en SUNAT: ${listaMeses(persona.sinRevisar.map((periodo) => ({ periodo })))}.`);
+  partes.push(`Cuento desde ${nombrePeriodo(inicioDe(persona))}.`);
+  const sinRevisar = (persona.sinRevisar ?? []).filter((periodo) => estaActivo(persona, periodo));
+  if (sinRevisar.length) {
+    partes.push(`Faltan revisar en SUNAT: ${listaMeses(sinRevisar.map((periodo) => ({ periodo })))}.`);
   }
   return partes.join(" ");
 }

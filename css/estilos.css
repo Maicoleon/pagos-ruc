@@ -195,6 +195,7 @@ input, select {
   font: inherit;
 }
 fieldset p { margin: 8px 0 0; }
+.activacion .fila { margin-top: 12px; }
 
 #aviso {
   position: sticky;

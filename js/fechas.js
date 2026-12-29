@@ -74,16 +74,24 @@ export function marcarRevisados(persona, desde, hasta) {
   return pendientes.size ? { ...nueva, sinRevisar: [...pendientes].sort() } : nueva;
 }
 
+// Antes de su mes de activación, el RUC no existía: esos meses no se muestran ni se cuentan.
+export const estaActivo = (persona, periodo) => !persona.activacion || periodo >= persona.activacion;
+
+// Primer mes que se cuenta.
+export const inicioDe = (persona) =>
+  (estaActivo(persona, persona.desde) ? persona.desde : persona.activacion);
+
 // Todos los periodos de una persona, desde su primer mes hasta el mes actual.
 export function periodosDe(persona, pagos, hoy) {
   const actual = hoy.slice(0, 7);
-  const ultimo = persona.desde > actual ? persona.desde : actual;
+  const inicio = inicioDe(persona);
+  const ultimo = inicio > actual ? inicio : actual;
   const pagados = new Set(
     pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo)
   );
   const sinRevisar = new Set(persona.sinRevisar);
   const lista = [];
-  for (let p = persona.desde; p <= ultimo; p = siguientePeriodo(p)) {
+  for (let p = inicio; p <= ultimo; p = siguientePeriodo(p)) {
     // De un mes que nadie revisó no se sabe si falta.
     if (pagados.has(p) || !sinRevisar.has(p)) lista.push(estadoPeriodo(p, persona.digitoRuc, pagados.has(p), hoy));
   }
@@ -95,7 +103,7 @@ export function periodosHistorial(persona, pagos, hoy) {
   const lista = periodosDe(persona, pagos, hoy);
   const vistos = new Set(lista.map((p) => p.periodo));
   for (const { personaId, periodo } of pagos) {
-    if (personaId === persona.id && !vistos.has(periodo)) {
+    if (personaId === persona.id && !vistos.has(periodo) && estaActivo(persona, periodo)) {
       lista.push(estadoPeriodo(periodo, persona.digitoRuc, true, hoy));
     }
   }

@@ -1,6 +1,6 @@
 // Crea el archivo .ics con avisos para el calendario del celular.
 import { CRONOGRAMA } from "./cronograma.js";
-import { estadoPeriodo, fechaCorta, nombrePeriodo, sumarDias } from "./fechas.js";
+import { estadoPeriodo, fechaCorta, inicioDe, nombrePeriodo, sumarDias } from "./fechas.js";
 
 const DIAS_ANTES = [7, 1];
 // 9:00 de la mañana en Lima, que está siempre 5 horas detrás de UTC.
@@ -37,7 +37,7 @@ export function avisosPendientes(personas, pagos, hoy) {
       pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo)
     );
     for (const periodo of Object.keys(CRONOGRAMA)) {
-      if (periodo < persona.desde || pagados.has(periodo)) continue;
+      if (periodo < inicioDe(persona) || pagados.has(periodo)) continue;
       const { vence } = estadoPeriodo(periodo, persona.digitoRuc, false, hoy);
       for (const dias of DIAS_ANTES) {
         const fecha = sumarDias(vence, -dias);
@@ -54,7 +54,7 @@ export function proximoPago(persona, pagos, hoy) {
     pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo)
   );
   return Object.keys(CRONOGRAMA).sort()
-    .filter((periodo) => periodo >= persona.desde && !pagados.has(periodo))
+    .filter((periodo) => periodo >= inicioDe(persona) && !pagados.has(periodo))
     .map((periodo) => estadoPeriodo(periodo, persona.digitoRuc, false, hoy))
     .find((mes) => mes.vence && mes.dias >= 0) ?? null;
 }
