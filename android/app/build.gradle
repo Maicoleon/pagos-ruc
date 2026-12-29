@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.maicoleon.pagosruc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         buildConfigField "String", "INICIO", '"https://maicoleon.github.io/pagos-ruc/"'
     }
     buildFeatures { buildConfig = true }

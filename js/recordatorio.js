@@ -1,6 +1,6 @@
 // Crea el archivo .ics con avisos para el calendario del celular.
 import { CRONOGRAMA } from "./cronograma.js";
-import { estadoPeriodo, fechaCorta, inicioDe, nombrePeriodo, sumarDias } from "./fechas.js";
+import { estadoPeriodo, fechaCorta, inicioDe, mesesQueFaltan, nombrePeriodo, sumarDias } from "./fechas.js";
 
 const DIAS_ANTES = [7, 1];
 // 9:00 de la mañana en Lima, que está siempre 5 horas detrás de UTC.
@@ -68,7 +68,8 @@ export function resumenWidget(personas, pagos, hoy) {
       .filter((periodo) => periodo >= inicioDe(persona) && !pagados.has(periodo))
       .map((periodo) => ({ periodo, nombre: nombrePeriodo(periodo), vence: CRONOGRAMA[periodo][persona.digitoRuc] }))
       .filter((mes) => mes.vence >= hoy);
-    return { id: persona.id, nombre: persona.nombre, digito: persona.digitoRuc !== null, meses };
+    const vencidos = persona.digitoRuc === null ? 0 : mesesQueFaltan(persona, pagos, hoy).vencidos.length;
+    return { id: persona.id, nombre: persona.nombre, digito: persona.digitoRuc !== null, meses, vencidos };
   });
 }
 

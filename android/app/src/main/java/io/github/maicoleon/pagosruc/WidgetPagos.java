@@ -8,6 +8,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -19,6 +21,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Muestra cuántos días faltan para el próximo pago. Los meses y sus fechas los envía la app. */
 public class WidgetPagos extends AppWidgetProvider {
@@ -76,27 +80,57 @@ public class WidgetPagos extends AppWidgetProvider {
     }
 
     private static void dibujar(Context contexto, int id) {
+        AppWidgetManager widgets = AppWidgetManager.getInstance(contexto);
         String elegida = guardado(contexto).getString(PERSONA + id, TODOS);
-        LocalDate hoy = LocalDate.now(LIMA);
-        AppWidgetManager.getInstance(contexto).updateAppWidget(id, vista(contexto, elegida, hoy));
+        Bundle medidas = widgets.getAppWidgetOptions(id);
+        // Tamaño con el celular en vertical. Es 0 si el celular no lo informa.
+        int ancho = medidas.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int alto = medidas.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        widgets.updateAppWidget(id, vista(contexto, elegida, LocalDate.now(LIMA), ancho, alto));
     }
 
-    static RemoteViews vista(Context contexto, String elegida, LocalDate hoy) {
-        RemoteViews caja = new RemoteViews(contexto.getPackageName(), R.layout.widget);
-        caja.removeAllViews(R.id.caja);
+    static RemoteViews vista(Context contexto, String elegida, LocalDate hoy, int ancho, int alto) {
+        // Con la letra del celular más grande entra menos: cuenta como si el widget fuera más bajo.
+        float letra = contexto.getResources().getConfiguration().fontScale;
+        alto = (int) (alto / Math.max(1, letra));
+        boolean unaFila = alto > 0 && alto < 115;
+        List<RemoteViews> bloques = new ArrayList<>();
         JSONArray personas = personas(contexto);
-        boolean alguna = false;
         for (int i = 0; i < personas.length(); i++) {
             JSONObject persona = personas.optJSONObject(i);
             if (persona == null) continue;
             if (!elegida.equals(TODOS) && !elegida.equals(persona.optString("id"))) continue;
-            caja.addView(R.id.caja, bloque(contexto, persona, hoy));
-            alguna = true;
+            bloques.add(bloque(contexto, persona, hoy, unaFila));
         }
-        if (!alguna) {
-            RemoteViews vacio = bloque(contexto, "Pagos RUC", "Toca aquí", "Abre la app para empezar.", R.drawable.fondo_gris);
+        if (bloques.isEmpty()) {
+            RemoteViews vacio = bloque(contexto, "Pagos RUC", "Para empezar", "Toca aquí", "Abre la app una vez.",
+                    R.drawable.fondo_gris, "👋", "📅");
             vacio.setViewVisibility(R.id.etiqueta, View.GONE);
-            caja.addView(R.id.caja, vacio);
+            bloques.add(vacio);
+        }
+        RemoteViews caja = new RemoteViews(contexto.getPackageName(), R.layout.widget);
+        caja.removeAllViews(R.id.caja);
+        for (RemoteViews bloque : bloques) {
+            // En poco espacio se queda lo importante: de quién es, cuánto falta y cuándo vence.
+            if (ancho > 0 && ancho / bloques.size() < 125) bloque.setViewVisibility(R.id.caras, View.GONE);
+            if (ancho > 0) {
+                // "Vence el 21/01/2027" ocupa unos 122 dp a tamaño normal: que la fecha nunca se corte.
+                float cabe = (ancho / bloques.size() - 30) / 122f;
+                bloque.setTextViewTextSize(R.id.detalle, TypedValue.COMPLEX_UNIT_DIP,
+                        13 * Math.max(0.75f, Math.min(letra, cabe)));
+            }
+            if (alto > 0 && alto < 185) bloque.setViewVisibility(R.id.barra, View.GONE);
+            if (alto > 0 && alto < 160) {
+                bloque.setViewVisibility(R.id.etiqueta, View.GONE);
+                bloque.setViewVisibility(R.id.caras, View.GONE);
+                bloque.setViewVisibility(R.id.aviso, View.GONE);
+            }
+            if (unaFila) {
+                int lado = Math.round(12 * contexto.getResources().getDisplayMetrics().density);
+                bloque.setViewPadding(R.id.bloque, lado, lado / 3, lado, lado / 3);
+                bloque.setInt(R.id.detalle, "setMaxLines", 1);
+            }
+            caja.addView(R.id.caja, bloque);
         }
         return caja;
     }
@@ -108,37 +142,57 @@ public class WidgetPagos extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static RemoteViews bloque(Context contexto, JSONObject persona, LocalDate hoy) {
+    private static RemoteViews bloque(Context contexto, JSONObject persona, LocalDate hoy, boolean unaFila) {
         String nombre = persona.optString("nombre");
         if (!persona.optBoolean("digito")) {
-            return bloque(contexto, nombre, "Falta el RUC", "Elige su último dígito en Ajustes.", R.drawable.fondo_gris);
+            return bloque(contexto, nombre, "Falta un dato", "Su RUC", "Elige el último dígito en Ajustes.",
+                    R.drawable.fondo_gris, "🤔", "✏️");
         }
         // Los meses vienen en orden, sin pagar. Se salta los que ya vencieron.
         JSONArray meses = persona.optJSONArray("meses");
         for (int i = 0; meses != null && i < meses.length(); i++) {
             JSONObject mes = meses.optJSONObject(i);
             LocalDate vence = LocalDate.parse(mes.optString("vence"));
-            long dias = ChronoUnit.DAYS.between(hoy, vence);
+            int dias = (int) ChronoUnit.DAYS.between(hoy, vence);
             if (dias < 0) continue;
-            String titulo = nombre + (dias == 0 ? ": vence" : dias == 1 ? ": falta" : ": faltan");
-            String faltan = dias == 0 ? "Hoy" : dias == 1 ? "1 día" : dias + " días";
-            int fondo = dias <= 1 ? R.drawable.fondo_rojo : dias <= 7 ? R.drawable.fondo_ambar : R.drawable.fondo_azul;
-            RemoteViews vista = bloque(contexto, titulo, faltan,
-                    mes.optString("nombre") + "\nVence el " + vence.format(FECHA), fondo);
+            String detalle = (unaFila ? "" : mes.optString("nombre") + "\n") + "Vence el " + vence.format(FECHA);
+            RemoteViews vista;
+            if (dias == 0) {
+                vista = bloque(contexto, nombre, "¡Último día!", "HOY", detalle, R.drawable.fondo_rojo, "🚨", "💸");
+            } else if (dias == 1) {
+                vista = bloque(contexto, nombre, "¡Vence mañana!", "1 día", detalle, R.drawable.fondo_rojo, "🚨", "😱");
+            } else if (dias <= 7) {
+                vista = bloque(contexto, nombre, "¡Ya casi! Faltan", dias + " días", detalle, R.drawable.fondo_ambar, "⏰", "😬");
+            } else {
+                vista = bloque(contexto, nombre, "Faltan", dias + " días", detalle, R.drawable.fondo_azul, "😎", "📅");
+            }
+            vista.setViewVisibility(R.id.barra, View.VISIBLE);
+            vista.setProgressBar(R.id.barra, 30, Math.min(dias, 30), false);
             if (mes.has("periodo")) {
                 vista.setOnClickPendingIntent(R.id.bloque, alTocar(contexto,
                         "pagar/" + persona.optString("id") + "/" + mes.optString("periodo")));
             }
             return vista;
         }
-        return bloque(contexto, nombre, "Sin fecha", "Aún no hay un próximo pago con fecha.", R.drawable.fondo_gris);
+        // Solo se celebra si la app confirmó que no quedan meses vencidos.
+        if (meses != null && meses.length() == 0 && persona.optInt("vencidos", -1) == 0) {
+            return bloque(contexto, nombre, "¡Bien hecho!", "Al día", "SUNAT aún no da la próxima fecha.",
+                    R.drawable.fondo_verde, "🎉", "🥳");
+        }
+        return bloque(contexto, nombre, "Próximo pago", "Sin fecha", "Toca para ver sus meses.",
+                R.drawable.fondo_gris, "🤔", "📅");
     }
 
-    private static RemoteViews bloque(Context contexto, String nombre, String dias, String detalle, int fondo) {
+    private static RemoteViews bloque(Context contexto, String nombre, String aviso, String dias, String detalle,
+            int fondo, String cara1, String cara2) {
         RemoteViews vista = new RemoteViews(contexto.getPackageName(), R.layout.bloque);
         vista.setTextViewText(R.id.nombre, nombre);
+        vista.setTextViewText(R.id.aviso, aviso);
         vista.setTextViewText(R.id.dias, dias);
         vista.setTextViewText(R.id.detalle, detalle);
+        vista.setTextViewText(R.id.cara1, cara1);
+        vista.setTextViewText(R.id.cara2, cara2);
+        vista.setViewVisibility(R.id.barra, View.GONE);
         vista.setInt(R.id.bloque, "setBackgroundResource", fondo);
         vista.setOnClickPendingIntent(R.id.bloque, alTocar(contexto, "inicio"));
         return vista;
@@ -171,6 +225,11 @@ public class WidgetPagos extends AppWidgetProvider {
     public void onUpdate(Context contexto, AppWidgetManager widgets, int[] ids) {
         for (int id : ids) dibujar(contexto, id);
         programarNuevoDia(contexto);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context contexto, AppWidgetManager widgets, int id, Bundle medidas) {
+        dibujar(contexto, id);
     }
 
     @Override
