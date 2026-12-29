@@ -208,6 +208,9 @@ El registro de `pagos` es un ejemplo: la app debe iniciar con `"pagos": []`. Sol
 - Letra base de 18 px y botones de al menos 48 px de alto.
 - Español sencillo, sin términos técnicos.
 - Buen contraste, y modo claro y oscuro.
+- Una frase grande dice cómo está cada persona. Un solo botón principal por persona.
+- Las listas muestran un mes por línea. Las opciones salen al tocarlo.
+- Textos cortos y pasos numerados. Lo opcional va plegado.
 
 ## 9. Límites conocidos
 

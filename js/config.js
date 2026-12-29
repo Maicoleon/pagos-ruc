@@ -8,10 +8,12 @@ export const SUNAT_URL_CONSULTA = "https://e-menu.sunat.gob.pe/cl-ti-itmenu/Menu
 
 // Pasos del Nuevo RUS. En otro régimen, el formulario y los pasos cambian.
 export const PASOS = [
-  "Inicia sesión en SUNAT con el RUC, usuario y Clave SOL.",
-  "Comprueba que el formulario diga \"1611 - NUEVO RUS\". Si no, búscalo en el menú: \"Pago y presentación de otras declaraciones\", \"Nuevo RUS - 1611\".",
-  "Completa el periodo, los ingresos y las compras. Toca \"Agregar a bandeja\".",
+  "Inicia sesión con el RUC, el usuario y la Clave SOL.",
+  "Revisa que diga \"1611 - NUEVO RUS\".",
+  "Llena el mes, los ingresos y las compras. Toca \"Agregar a bandeja\".",
   "Toca \"Presentar/Pagar/NPS\" y elige \"Tarjeta de crédito o débito\".",
-  "Elige Yape e ingresa tu celular y el código de aprobación de la app.",
+  "Elige Yape. Escribe tu celular y el código de aprobación.",
   "Guarda la constancia."
 ];
+
+export const AYUDA_FORMULARIO = "Búscalo en el menú: \"Pago y presentación de otras declaraciones\", \"Nuevo RUS - 1611\".";

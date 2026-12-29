@@ -39,6 +39,12 @@ export function fechaCorta(fecha) {
   return fecha.split("-").reverse().join("/");
 }
 
+// "28 de diciembre de 2026"
+export function fechaLarga(fecha) {
+  const [a, m, d] = fecha.split("-").map(Number);
+  return `${d} de ${MESES[m - 1].toLowerCase()} de ${a}`;
+}
+
 export function siguientePeriodo(periodo) {
   const [a, m] = periodo.split("-").map(Number);
   return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;

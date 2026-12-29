@@ -3,9 +3,9 @@ import {
   leer, leerCopia, guardar, esPeriodo, buscarPago, conPago, sinPago,
   corregirNoPagado, fueCorregido
 } from "./almacenamiento.js";
-import { SUNAT_URL, SUNAT_URL_CONSULTA, PASOS } from "./config.js";
+import { SUNAT_URL, SUNAT_URL_CONSULTA, PASOS, AYUDA_FORMULARIO } from "./config.js";
 import {
-  MESES, cuantos, hoyLima, nombrePeriodo, fechaCorta, estadoPeriodo,
+  MESES, cuantos, hoyLima, nombrePeriodo, fechaCorta, fechaLarga, estadoPeriodo,
   marcarRevisados, periodosDe, periodosHistorial, mesesQueFaltan
 } from "./fechas.js";
 import {
@@ -14,13 +14,7 @@ import {
 import { preguntasFrecuentes } from "./preguntas.js";
 import { avisosPendientes, crearICS, enlaceCalendario, proximoPago } from "./recordatorio.js";
 
-const NOMBRE_ESTADO = {
-  "pagado": "Pagado",
-  "al-dia": "Al día",
-  "por-vencer": "Por vencer",
-  "vencido": "Vencido",
-  "sin-fecha": "Sin fecha"
-};
+const SIMBOLO = { "pagado": "✓", "vencido": "!", "por-vencer": "…", "al-dia": "…", "sin-fecha": "?" };
 
 const contenido = document.getElementById("contenido");
 const aviso = document.getElementById("aviso");
@@ -93,10 +87,6 @@ function textoDias({ estado, dias }) {
   return dias === 1 ? "Falta 1 día" : `Faltan ${dias} días`;
 }
 
-function etiquetaEstado(estado) {
-  return crear("span", { class: `estado ${estado}` }, NOMBRE_ESTADO[estado]);
-}
-
 function botonesPago(persona, periodo) {
   const ruta = `${persona.id}/${periodo}`;
   const detalle = `${nombrePeriodo(periodo)} de ${persona.nombre}`;
@@ -105,28 +95,24 @@ function botonesPago(persona, periodo) {
     crear("a", { class: "boton", href: `#pague/${ruta}`, "aria-label": `Ya pagué ${detalle}` }, "Ya pagué"));
 }
 
-// Nombre con el botón para hacer preguntas sobre ese RUC.
 function tituloPersona(persona) {
-  return crear("div", { class: "fila" },
-    crear("h2", {}, persona.nombre),
-    crear("a", {
-      class: "boton corto", href: `#preguntar/${persona.id}`,
-      "aria-label": `Preguntas sobre el RUC de ${persona.nombre}`
-    }, "Preguntas"));
+  return crear("div", { class: "persona" },
+    crear("span", { class: "inicial", "aria-hidden": "true" }, [...persona.nombre][0].toUpperCase()),
+    crear("h2", {}, persona.nombre));
 }
 
-function botonMeses(persona) {
-  return crear("a", {
-    class: "boton", href: `#consultar/${persona.id}`, "aria-label": `Ver los meses de ${persona.nombre}`
-  }, "Ver meses");
+function accesos(persona) {
+  return crear("div", { class: "fila accesos" },
+    crear("a", { class: "boton sereno", href: `#consultar/${persona.id}`, "aria-label": `Ver los meses de ${persona.nombre}` }, "Ver meses"),
+    crear("a", { class: "boton sereno", href: `#preguntar/${persona.id}`, "aria-label": `Preguntas sobre el RUC de ${persona.nombre}` }, "Preguntas"));
 }
 
 function faltaDigito(persona) {
   return crear("section", { class: "tarjeta" },
     tituloPersona(persona),
     crear("p", {}, "Falta indicar el último dígito del RUC para saber las fechas."),
-    crear("a", { class: "boton", href: "#ajustes" }, "Completar en Ajustes"),
-    botonMeses(persona));
+    crear("a", { class: "boton principal", href: "#ajustes" }, "Completar en Ajustes"),
+    accesos(persona));
 }
 
 const textoPagado = (fecha) =>
@@ -136,56 +122,76 @@ function restaurar(anteriores, vista) {
   if (aplicar(anteriores)) irA(vista, "Listo, se deshizo el cambio.");
 }
 
+// Cómo está la persona, en una frase grande y otra de detalle.
+function situacion(persona, mes, vencidos) {
+  const nombre = nombrePeriodo(mes.periodo);
+  if (mes.estado === "pagado") {
+    return ["Todo pagado", `${nombre}: ${textoPagado(buscarPago(datos, persona.id, mes.periodo).fechaPago)}.`];
+  }
+  if (mes.estado === "vencido") {
+    return vencidos.length === 1
+      ? [`Debe ${nombre}`, `${textoDias(mes)}, el ${fechaCorta(mes.vence)}.`]
+      : [`Debe ${vencidos.length} meses`, `El más antiguo es ${nombre}. ${textoDias(mes)}.`];
+  }
+  if (mes.estado === "sin-fecha") return [`Falta ${nombre}`, textoDias(mes)];
+  const plazo = mes.dias === 0 ? "Vence hoy." : `${textoDias(mes)}: vence el ${fechaCorta(mes.vence)}.`;
+  return mes.estado === "por-vencer"
+    ? [`Toca pagar ${nombre}`, plazo]
+    : ["Está al día", `Próximo pago: ${nombre}. ${plazo}`];
+}
+
 function tarjetaInicio(persona, hoy) {
   if (persona.digitoRuc === null) return faltaDigito(persona);
-  const periodos = periodosDe(persona, datos.pagos, hoy);
-  const periodo = periodos.find((p) => p.estado !== "pagado") ?? periodos.at(-1);
   const { vencidos } = mesesQueFaltan(persona, datos.pagos, hoy);
+  const periodos = periodosDe(persona, datos.pagos, hoy);
+  const mes = periodos.find((p) => p.estado !== "pagado") ?? periodos.at(-1);
+  const [titulo, detalle] = situacion(persona, mes, vencidos);
+  const ruta = `${persona.id}/${mes.periodo}`;
 
-  const tarjeta = crear("section", { class: `tarjeta borde-${periodo.estado}` },
+  const tarjeta = crear("section", { class: "tarjeta" },
     tituloPersona(persona),
-    crear("div", { class: "fila periodo" },
-      crear("strong", {}, nombrePeriodo(periodo.periodo)), etiquetaEstado(periodo.estado)));
-  if (periodo.estado !== "pagado") {
-    tarjeta.append(crear("p", { class: "dias" }, textoDias(periodo)));
+    crear("div", { class: `situacion ${mes.estado}` },
+      crear("p", { class: "grande" }, titulo),
+      crear("p", {}, detalle)));
+  if (mes.estado !== "pagado") {
+    const de = `${nombrePeriodo(mes.periodo)} de ${persona.nombre}`;
+    tarjeta.append(
+      crear("a", { class: "boton principal", href: `#pagar/${ruta}`, "aria-label": `Pagar ${de}` },
+        `Pagar ${nombrePeriodo(mes.periodo)}`),
+      crear("a", { class: "boton", href: `#pague/${ruta}`, "aria-label": `Ya pagué ${de}` }, "Ya lo pagué"));
   }
-  if (periodo.vence) {
-    tarjeta.append(crear("p", {}, `Fecha de vencimiento: ${fechaCorta(periodo.vence)}`));
-  }
-  if (vencidos.length) {
-    tarjeta.append(crear("p", { class: "deuda" },
-      `${cuantos(vencidos.length, "mes vencido", "meses vencidos")}, desde ${nombrePeriodo(vencidos[0].periodo)}`));
-  }
-  if (periodo.estado === "pagado") {
-    const { fechaPago } = buscarPago(datos, persona.id, periodo.periodo);
-    tarjeta.append(crear("p", { class: "bien" }, textoPagado(fechaPago)));
-  } else {
-    tarjeta.append(botonesPago(persona, periodo.periodo));
-  }
-  tarjeta.append(botonMeses(persona));
+  tarjeta.append(accesos(persona));
   return tarjeta;
 }
 
 function verInicio(hoy) {
   return [
     crear("h1", { tabindex: "-1" }, "Pagos RUC"),
-    crear("p", { class: "suave" }, `Hoy es ${fechaCorta(hoy)}`),
+    crear("p", { class: "suave" }, `Hoy es ${fechaLarga(hoy)}`),
     ...datos.personas.map((p) => tarjetaInicio(p, hoy))
   ];
 }
+
+// Un mes en una línea. Al tocarlo se abren sus opciones.
+function filaMes(mes, texto, ...opcionesMes) {
+  return crear("li", {},
+    crear("details", { class: "mes" },
+      crear("summary", {},
+        crear("span", { class: `punto ${mes.estado}`, "aria-hidden": "true" }, SIMBOLO[mes.estado]),
+        crear("span", { class: "mes-texto" },
+          crear("strong", {}, nombrePeriodo(mes.periodo)),
+          crear("span", {}, texto))),
+      ...opcionesMes));
+}
+
+const textoPlazo = (mes) => (mes.vence ? `${textoDias(mes)} (${fechaCorta(mes.vence)})` : textoDias(mes));
 
 function grupoMeses(titulo, persona, meses) {
   if (!meses.length) return [];
   return [
     crear("h3", {}, titulo),
-    crear("ul", { class: "meses" }, ...meses.map((mes) =>
-      crear("li", {},
-        crear("div", { class: "fila" },
-          crear("strong", {}, nombrePeriodo(mes.periodo)), etiquetaEstado(mes.estado)),
-        crear("p", {}, mes.vence
-          ? `${textoDias(mes)} (${fechaCorta(mes.vence)})`
-          : textoDias(mes)),
-        botonesPago(persona, mes.periodo))))
+    crear("ul", { class: "meses filas" }, ...meses.map((mes) =>
+      filaMes(mes, textoPlazo(mes), botonesPago(persona, mes.periodo))))
   ];
 }
 
@@ -212,11 +218,9 @@ function tarjetaFaltan(persona, hoy) {
 function verFaltan(hoy) {
   return [
     crear("h1", { tabindex: "-1" }, "Pagos que faltan"),
-    crear("p", { class: "suave" },
-      "Es lo que está anotado en esta app. No se consulta a SUNAT."),
+    crear("p", { class: "suave" }, "Toca un mes para pagarlo o anotarlo."),
     ...datos.personas.map((p) => tarjetaFaltan(p, hoy)),
-    crear("p", { class: "suave" },
-      "Para cambiar el mes de inicio, entra a ", crear("a", { href: "#ajustes" }, "Ajustes"), ".")
+    crear("p", { class: "suave" }, "Según lo anotado en esta app.")
   ];
 }
 
@@ -242,14 +246,16 @@ function verPagar(hoy, persona, periodo) {
   return [
     crear("h1", { tabindex: "-1" }, `Pago de ${persona.nombre}`),
     crear("p", { class: "dias" }, nombrePeriodo(periodo)),
-    crear("p", {}, mes.vence ? `${textoDias(mes)} (${fechaCorta(mes.vence)})` : textoDias(mes)),
-    crear("section", { class: "tarjeta" },
-      crear("h2", {}, "Pasos en SUNAT"),
-      crear("p", { class: "suave" }, "Son para el Nuevo RUS. En otro régimen, los pasos cambian."),
-      crear("ol", {}, ...PASOS.map((paso) => crear("li", {}, paso)))),
-    abrir,
-    crear("p", { class: "suave" }, `Escribe el RUC, usuario y clave de ${persona.nombre} en la página de SUNAT, nunca en esta app.`),
+    crear("p", {}, textoPlazo(mes)),
     pregunta,
+    crear("section", { class: "tarjeta" },
+      crear("h2", {}, "Qué hacer en SUNAT"),
+      crear("ol", { class: "pasos" }, ...PASOS.map((paso) => crear("li", {}, paso))),
+      crear("details", {},
+        crear("summary", {}, "¿No sale el formulario 1611?"),
+        crear("p", {}, `${AYUDA_FORMULARIO} Estos pasos son para el Nuevo RUS: en otro régimen cambian.`))),
+    abrir,
+    crear("p", { class: "suave" }, "Escribe la clave solo en la página de SUNAT, nunca en esta app."),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
   ];
 }
@@ -257,25 +263,31 @@ function verPagar(hoy, persona, periodo) {
 function verPague(hoy, persona, periodo) {
   const pago = buscarPago(datos, persona.id, periodo);
   const formulario = crear("form", { class: "tarjeta" },
-    crear("label", { for: "fecha" }, "Fecha de pago"),
+    crear("label", { for: "fecha" }, "¿Qué día se pagó?"),
     crear("input", {
       id: "fecha", name: "fecha", type: "date", required: true,
       min: "2000-01-01", max: hoy, value: pago ? pago.fechaPago ?? "" : hoy
     }),
-    crear("label", { for: "monto" }, "Monto en soles (opcional)"),
-    crear("input", {
-      id: "monto", name: "monto", type: "number", inputmode: "decimal",
-      min: "0", step: "0.01", value: pago?.monto ?? ""
-    }),
-    crear("label", { for: "operacion" }, "Número de operación (opcional)"),
-    crear("input", {
-      id: "operacion", name: "operacion", maxlength: "30", autocomplete: "off",
-      value: pago?.operacion ?? ""
-    }),
-    crear("p", { class: "suave" }, "No escribas claves ni números de tarjeta."),
+    crear("details", { open: Boolean(pago?.monto || pago?.operacion) },
+      crear("summary", {}, "Agregar monto y operación (opcional)"),
+      crear("label", { for: "monto" }, "Monto en soles"),
+      crear("input", {
+        id: "monto", name: "monto", type: "number", inputmode: "decimal",
+        min: "0", step: "0.01", value: pago?.monto ?? ""
+      }),
+      crear("label", { for: "operacion" }, "Número de operación"),
+      crear("input", {
+        id: "operacion", name: "operacion", maxlength: "30", autocomplete: "off",
+        value: pago?.operacion ?? ""
+      }),
+      crear("p", { class: "suave" }, "No escribas claves ni números de tarjeta.")),
     crear("button", { class: "boton principal", type: "submit" }, "Guardar"),
     crear("a", { class: "boton", href: `#${origen}` }, "Cancelar"));
 
+  formulario.addEventListener("invalid", (evento) => {
+    const bloque = evento.target.closest("details");
+    if (bloque) bloque.open = true;
+  }, true);
   formulario.addEventListener("submit", (evento) => {
     evento.preventDefault();
     const campos = new FormData(formulario);
@@ -297,7 +309,7 @@ function verPague(hoy, persona, periodo) {
   return [
     crear("h1", { tabindex: "-1" }, pago ? "Editar pago" : "Ya pagué"),
     crear("p", { class: "dias" }, `${persona.nombre}: ${nombrePeriodo(periodo)}`),
-    crear("p", { class: "suave" }, "La app solo lo anota. No lo verifica con SUNAT."),
+    crear("p", { class: "suave" }, "Esto solo lo anota en la app. No paga en SUNAT."),
     formulario
   ];
 }
@@ -338,9 +350,8 @@ function seccionLista(persona, hoy) {
 
   const pintar = (enfocar) => {
     seccion.replaceChildren(
-      crear("h2", {}, "2. Checklist de meses"),
-      crear("p", { class: "suave" }, "Elige un año. Se actualiza sola cuando " +
-        (esCelular ? "pegas el resultado de SUNAT." : "tocas \"Analizar a detalle\" en SUNAT.")),
+      crear("h2", {}, "Meses pagados"),
+      crear("p", { class: "suave" }, "Elige un año para ver sus meses."),
       crear("div", { class: "anios" }, ...anios.map((anio) => boton(anio, () => {
         lista = { anio: lista.anio === anio ? null : anio, editando: false };
         pintar(`[data-anio="${anio}"]`);
@@ -405,7 +416,7 @@ function guardarLista(personaId, meses, marcados) {
   lista.editando = false;
   const vista = `consultar/${personaId}`;
   if (nuevos === anteriores) irA(vista, "No hubo cambios.");
-  else irA(vista, "Checklist guardada.", () => restaurar(anteriores, vista));
+  else irA(vista, "Cambios guardados.", () => restaurar(anteriores, vista));
   if (consultas.size) procesarConsultas();
 }
 
@@ -439,20 +450,21 @@ function pasosPegar() {
     if (texto.trim()) recibirPegado(texto);
   });
   return [
-    crear("p", {}, "Cuando salga el resultado, mantén el dedo sobre un texto, toca \"Seleccionar todo\" y \"Copiar\". Luego vuelve aquí: si los meses no se actualizan solos, toca el botón."),
-    boton("Pegar resultado de SUNAT", async () => {
-      let texto;
-      try {
-        texto = await navigator.clipboard.readText();
-      } catch {
-        // Sin permiso para leer lo copiado, se pega a mano.
-        manual.hidden = false;
-        campo.focus();
-        return;
-      }
-      recibirPegado(texto);
-    }),
-    manual
+    crear("li", {}, "Mantén el dedo sobre el resultado. Toca \"Seleccionar todo\" y \"Copiar\"."),
+    crear("li", {}, "Vuelve aquí. Si los meses no se actualizan solos, toca el botón.",
+      boton("Pegar resultado de SUNAT", async () => {
+        let texto;
+        try {
+          texto = await navigator.clipboard.readText();
+        } catch {
+          // Sin permiso para leer lo copiado, se pega a mano.
+          manual.hidden = false;
+          campo.focus();
+          return;
+        }
+        recibirPegado(texto);
+      }),
+      manual)
   ];
 }
 
@@ -505,17 +517,19 @@ function recibirPegado(texto) {
 }
 
 function verConsultar(hoy, persona) {
+  const ayuda = "En el menú de SUNAT, busca \"Consulta general\"." +
+    (esCelular ? "" : " El panel \"Analizar a detalle\" necesita la extensión y solo sale en la computadora.");
   return [
     crear("h1", { tabindex: "-1" }, `Meses de ${persona.nombre}`),
-    crear("section", { class: "tarjeta" },
-      crear("h2", {}, "1. Consulta en SUNAT"),
-      crear("p", {}, "Inicia sesión, elige el formulario 1611, los meses \"Desde\" y \"Hasta\", y el importe mayor o igual a cero. Toca \"Buscar\"" +
-        (esCelular ? "." : " y luego \"Analizar a detalle\".")),
-      crear("p", { class: "suave" }, "Si no llegas ahí, busca en el menú \"Consulta general\"." +
-        (esCelular ? "" : " El panel para analizar necesita la extensión y solo sale en la computadora.")),
-      enlaceConsulta(),
-      ...(esCelular ? pasosPegar() : [crear("p", { id: "conexion" }, textoConexion())])),
     seccionLista(persona, hoy),
+    crear("section", { class: "tarjeta" },
+      crear("h2", {}, "Actualizar con SUNAT"),
+      crear("ol", { class: "pasos" },
+        crear("li", {}, "Abre la consulta e inicia sesión.", enlaceConsulta()),
+        crear("li", {}, "Elige el formulario 1611, el primer y el último mes, y \"mayor o igual a cero\". Toca \"Buscar\"."),
+        ...(esCelular ? pasosPegar() : [crear("li", {}, "Toca \"Analizar a detalle\".",
+          crear("p", { id: "conexion", class: "suave" }, textoConexion()))])),
+      crear("details", {}, crear("summary", {}, "¿No encuentras la consulta?"), crear("p", {}, ayuda))),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
   ];
 }
@@ -663,27 +677,18 @@ function borrarPago(persona, periodo) {
 }
 
 function filaHistorial(persona, mes) {
-  const fila = crear("li", {},
-    crear("div", { class: "fila" },
-      crear("strong", {}, nombrePeriodo(mes.periodo)), etiquetaEstado(mes.estado)));
-  if (mes.estado !== "pagado") {
-    fila.append(
-      crear("p", {}, mes.vence ? `${textoDias(mes)} (${fechaCorta(mes.vence)})` : textoDias(mes)),
-      botonesPago(persona, mes.periodo));
-    return fila;
-  }
+  if (mes.estado !== "pagado") return filaMes(mes, textoPlazo(mes), botonesPago(persona, mes.periodo));
   const pago = buscarPago(datos, persona.id, mes.periodo);
   const detalle = `${nombrePeriodo(mes.periodo)} de ${persona.nombre}`;
-  fila.append(crear("p", {}, textoPagado(pago.fechaPago)));
-  if (pago.monto !== null) fila.append(crear("p", {}, `Monto: S/ ${pago.monto.toFixed(2)}`));
-  if (pago.operacion) fila.append(crear("p", { class: "largo" }, `Operación: ${pago.operacion}`));
-  fila.append(crear("div", { class: "fila" },
-    crear("a", {
-      class: "boton", href: `#pague/${persona.id}/${mes.periodo}`, "aria-label": `Editar ${detalle}`
-    }, "Editar"),
-    boton("Borrar", () => borrarPago(persona, mes.periodo),
-      { class: "boton peligro", "aria-label": `Borrar ${detalle}` })));
-  return fila;
+  const monto = pago.monto === null ? "" : ` · S/\u00a0${pago.monto.toFixed(2)}`;
+  return filaMes(mes, textoPagado(pago.fechaPago) + monto,
+    ...(pago.operacion ? [crear("p", { class: "largo" }, `Operación: ${pago.operacion}`)] : []),
+    crear("div", { class: "fila" },
+      crear("a", {
+        class: "boton", href: `#pague/${persona.id}/${mes.periodo}`, "aria-label": `Editar ${detalle}`
+      }, "Editar"),
+      boton("Borrar", () => borrarPago(persona, mes.periodo),
+        { class: "boton peligro", "aria-label": `Borrar ${detalle}` })));
 }
 
 function verHistorial(hoy) {
@@ -702,7 +707,7 @@ function verHistorial(hoy) {
       return crear("section", { class: "tarjeta" },
         tituloPersona(persona),
         visibles.length
-          ? crear("ul", { class: "meses" }, ...visibles.map((m) => filaHistorial(persona, m)))
+          ? crear("ul", { class: "meses filas" }, ...visibles.map((m) => filaHistorial(persona, m)))
           : crear("p", {}, "No hay meses en este año."));
     }));
 
@@ -718,6 +723,7 @@ function verHistorial(hoy) {
   pintar();
   return [
     crear("h1", { tabindex: "-1" }, "Historial"),
+    crear("p", { class: "suave" }, "Toca un mes para ver más."),
     crear("div", { class: "fila filtros" },
       selector("filtro-persona", "Persona", "persona",
         [["", "Todos"], ...datos.personas.map((p) => [p.id, p.nombre])]),
@@ -759,7 +765,7 @@ function inicioDesdeConsulta(persona) {
     if (!aplicar(cambiarPersona(datos, persona.id, (p) => ({ ...p, desdeConsulta: false })))) return;
     texto.textContent = "Listo. Haz una consulta en SUNAT y elige en \"Desde\" el mes en que quieres empezar.";
     cambiar.remove();
-  }, { "aria-label": `Empezar desde otro mes con ${persona.nombre}` });
+  }, { class: "boton sereno", "aria-label": `Empezar desde otro mes con ${persona.nombre}` });
   return [texto, cambiar];
 }
 
