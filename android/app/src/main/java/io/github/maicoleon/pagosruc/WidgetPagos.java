@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -93,7 +94,9 @@ public class WidgetPagos extends AppWidgetProvider {
             alguna = true;
         }
         if (!alguna) {
-            caja.addView(R.id.caja, bloque(contexto, "Pagos RUC", "Toca aquí", "Abre la app para empezar.", R.drawable.fondo_gris));
+            RemoteViews vacio = bloque(contexto, "Pagos RUC", "Toca aquí", "Abre la app para empezar.", R.drawable.fondo_gris);
+            vacio.setViewVisibility(R.id.etiqueta, View.GONE);
+            caja.addView(R.id.caja, vacio);
         }
         Intent abrir = new Intent(contexto, MainActivity.class);
         caja.setOnClickPendingIntent(R.id.caja, PendingIntent.getActivity(contexto, 0, abrir,
