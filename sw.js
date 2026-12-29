@@ -5,7 +5,7 @@ const ESPERA_MAXIMA = 5000;
 const ARCHIVOS = [
   "./", "css/estilos.css", "manifest.webmanifest",
   "js/app.js", "js/almacenamiento.js", "js/config.js", "js/consulta.js", "js/cronograma.js",
-  "js/fechas.js", "js/ia.js", "js/preguntas.js", "js/recordatorio.js",
+  "js/fechas.js", "js/preguntas.js", "js/recordatorio.js",
   "icons/icono-192.png", "icons/icono-512.png"
 ];
 
@@ -41,7 +41,7 @@ async function responder(pedido) {
 
 self.addEventListener("fetch", (evento) => {
   const { request } = evento;
-  // Solo los archivos de la app. Las preguntas a la IA y SUNAT no pasan por aquí.
+  // Solo los archivos de la app. SUNAT no pasa por aquí.
   if (request.method === "GET" && request.url.startsWith(self.registration.scope)) {
     evento.respondWith(responder(request));
   }

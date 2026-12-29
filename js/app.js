@@ -11,10 +11,7 @@ import {
 import {
   leerResultado, analizar, esCompleto, detalleMes, listaMeses
 } from "./consulta.js";
-import {
-  URL_CLAVE, borrarClave, enlaceActivar, guardarClave, leerClave, pareceClave, preguntarIA
-} from "./ia.js";
-import { SUGERENCIAS, responder } from "./preguntas.js";
+import { preguntasFrecuentes } from "./preguntas.js";
 import { avisosPendientes, crearICS, enlaceCalendario, proximoPago } from "./recordatorio.js";
 
 const NOMBRE_ESTADO = {
@@ -114,8 +111,8 @@ function tituloPersona(persona) {
     crear("h2", {}, persona.nombre),
     crear("a", {
       class: "boton corto", href: `#preguntar/${persona.id}`,
-      "aria-label": `Preguntar sobre el RUC de ${persona.nombre}`
-    }, "Preguntar"));
+      "aria-label": `Preguntas sobre el RUC de ${persona.nombre}`
+    }, "Preguntas"));
 }
 
 function botonMeses(persona) {
@@ -420,127 +417,13 @@ function cambiarPersona(origenDatos, personaId, cambio) {
 }
 
 function verPreguntar(hoy, persona) {
-  const charla = [];
-  const registro = crear("div", { class: "charla", role: "log", "aria-label": "Respuestas" });
-  const campo = crear("input", {
-    id: "pregunta", name: "pregunta", maxlength: "500", autocomplete: "off", required: true
-  });
-  const enviar = crear("button", { class: "boton principal", type: "submit" }, "Preguntar");
-  const ajusteIA = crear("section", { class: "tarjeta" });
-
-  const agregar = (texto, clase = "burbuja") => {
-    const burbuja = crear("div", { class: clase }, texto);
-    registro.append(burbuja);
-    burbuja.scrollIntoView({ block: "nearest" });
-    return burbuja;
-  };
-  const responderApp = (texto) => responder(texto, persona, datos.pagos, hoy);
-
-  const preguntar = async (texto, repetir = false) => {
-    if (!repetir) agregar(texto, "burbuja mia");
-    if (!leerClave()) {
-      agregar(responderApp(texto) ?? "Eso no lo sé con lo que está anotado. Activa la IA gratis, aquí abajo, para preguntar lo que quieras.");
-      return;
-    }
-    const burbuja = agregar("Pensando…");
-    enviar.disabled = true;
-    try {
-      const respuesta = await preguntarIA(texto, charla, persona, datos.pagos, hoy);
-      charla.push({ pregunta: texto, respuesta });
-      burbuja.replaceChildren(respuesta,
-        crear("p", { class: "suave" }, "Respuesta de Gemini. Puede equivocarse: confirma lo importante en SUNAT."));
-    } catch (error) {
-      const propia = responderApp(texto);
-      burbuja.replaceChildren(
-        propia ? `${error.message}\n\nCon lo anotado en la app: ${propia}` : error.message,
-        boton("Reintentar", () => {
-          if (enviar.disabled) return;
-          burbuja.remove();
-          preguntar(texto, true);
-        }));
-    } finally {
-      enviar.disabled = false;
-      burbuja.scrollIntoView({ block: "nearest" });
-    }
-  };
-
-  const formulario = crear("form", { class: "tarjeta" },
-    crear("label", { for: "pregunta" }, "Escribe tu pregunta"), campo, enviar);
-  formulario.addEventListener("submit", (evento) => {
-    evento.preventDefault();
-    const texto = campo.value.trim();
-    if (!texto || enviar.disabled) return;
-    campo.value = "";
-    preguntar(texto);
-  });
-
-  const pintarAjusteIA = () => {
-    if (leerClave()) {
-      const estado = crear("p", { class: "suave", role: "status" });
-      ajusteIA.replaceChildren(crear("details", {},
-        crear("summary", {}, "✅ IA activada · Opciones y privacidad"),
-        crear("p", { class: "suave" }, "Al preguntar, Google recibe tu pregunta y los meses pagados y pendientes, sin el nombre ni el RUC. En el uso gratis, Google puede usar ese texto para mejorar sus productos y puede leerlo una persona. No escribas nombres, claves ni datos privados."),
-        boton("Copiar enlace para activar otro navegador", async () => {
-          try {
-            await navigator.clipboard.writeText(enlaceActivar());
-            estado.textContent = "Enlace copiado. Ábrelo una vez en el otro navegador. Lleva tu clave: no lo compartas con nadie más.";
-          } catch {
-            estado.textContent = "No se pudo copiar el enlace.";
-          }
-        }),
-        estado,
-        boton("Quitar la clave", () => {
-          borrarClave();
-          pintarAjusteIA();
-        })));
-      return;
-    }
-    const clave = crear("input", {
-      id: "clave-ia", type: "password", autocomplete: "off", required: true, "aria-describedby": "ayuda-ia"
-    });
-    const activar = crear("form", {},
-      crear("label", { for: "clave-ia" }, "Clave de Gemini"),
-      clave,
-      crear("p", { class: "suave", id: "ayuda-ia" }, "No es tu Clave SOL. Se guarda solo en este navegador."),
-      crear("button", { class: "boton principal", type: "submit" }, "Activar IA"));
-    activar.addEventListener("submit", (evento) => {
-      evento.preventDefault();
-      const valor = clave.value.trim();
-      if (!pareceClave(valor)) {
-        avisar("Eso no parece una clave de Gemini. Cópiala completa desde Google AI Studio.");
-        return;
-      }
-      try {
-        guardarClave(valor);
-      } catch {
-        avisar("No se pudo guardar la clave en este navegador.");
-        return;
-      }
-      avisar("IA activada. Haz tu primera pregunta.");
-      pintarAjusteIA();
-      campo.focus();
-    });
-    ajusteIA.replaceChildren(
-      crear("h2", {}, "Activar la IA gratis"),
-      crear("ol", {},
-        crear("li", {}, "Abre Google AI Studio y entra con tu cuenta de Google."),
-        crear("li", {}, "Toca \"Crear clave de API\" (Create API key) y cópiala."),
-        crear("li", {}, "Pégala aquí. No actives la facturación en Google: así no hay cobros.")),
-      enlaceExterno("Crear mi clave gratis", URL_CLAVE, "boton"),
-      activar);
-  };
-  pintarAjusteIA();
-
   return [
     crear("h1", { tabindex: "-1" }, `Preguntas sobre el RUC de ${persona.nombre}`),
-    registro,
-    formulario,
-    crear("div", { class: "sugerencias" }, ...SUGERENCIAS.map((s) => boton(s, () => {
-      // Las sugeridas se responden con los datos de la app: es exacto y no gasta el límite gratis.
-      agregar(s, "burbuja mia");
-      agregar(responderApp(s));
-    }, { class: "boton corto" }))),
-    ajusteIA,
+    crear("p", { class: "suave" }, "Toca una pregunta para ver la respuesta."),
+    crear("section", { class: "tarjeta" },
+      ...preguntasFrecuentes(persona, datos.pagos, hoy).map(([pregunta, respuesta]) =>
+        crear("details", { class: "pregunta" },
+          crear("summary", {}, pregunta), crear("p", {}, respuesta)))),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
   ];
 }
@@ -1040,23 +923,10 @@ function rutaActual() {
   return { nombre: "inicio", ver: verInicio, datosRuta: [] };
 }
 
-// Enlace #activar-ia=CLAVE: guarda la clave en este navegador y la quita de la dirección.
-function activarDesdeEnlace() {
-  const clave = location.hash.match(/^#activar-ia=(.+)$/)?.[1];
-  if (!clave) return;
-  history.replaceState(null, "", "#inicio");
-  if (leerClave()) avisoPendiente = ["La IA ya estaba activada en este navegador. No se cambió nada."];
-  else if (!pareceClave(clave)) avisoPendiente = ["El enlace para activar la IA no es válido."];
-  else {
-    guardarClave(clave);
-    avisoPendiente = ["IA activada en este navegador. Toca Preguntar para usarla."];
-  }
-}
-
 // Pantallas donde volver a dibujar borraría lo que la persona está escribiendo.
 const esFormulario = () => {
   const { nombre } = rutaActual();
-  return ["ajustes", "pague", "preguntar"].includes(nombre) || (nombre === "consultar" && lista.editando);
+  return ["ajustes", "pague"].includes(nombre) || (nombre === "consultar" && lista.editando);
 };
 
 function mostrar() {
@@ -1078,7 +948,6 @@ function refrescar() {
 }
 
 window.addEventListener("hashchange", () => {
-  activarDesdeEnlace();
   lista = listaPendiente ?? { anio: null, editando: false };
   listaPendiente = null;
   avisar(...(avisoPendiente ?? [""]));
@@ -1107,16 +976,15 @@ try {
   if (lectura.danados) {
     avisar("No se pudieron leer los datos guardados. Se guardó una copia aparte y se empezó de nuevo.");
   }
-  activarDesdeEnlace();
-  if (avisoPendiente) avisar(...avisoPendiente);
-  avisoPendiente = null;
+  // Versiones anteriores guardaban una clave de IA que ya no se usa.
+  localStorage.removeItem("pagos-ruc-clave-ia");
   mostrar();
   window.postMessage({ tipo: "pagos-ruc/lista" }, location.origin);
 } catch {
   avisar("Este navegador no permite guardar datos. Prueba fuera del modo privado.");
 }
 
-// Instalada en el celular: pide que no se borren los pagos ni la clave de la IA si falta espacio.
+// Instalada en el celular: pide que no se borren los pagos si falta espacio.
 if (matchMedia("(display-mode: standalone)").matches) {
   navigator.storage?.persist?.().catch(() => {});
 }

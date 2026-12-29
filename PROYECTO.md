@@ -38,7 +38,6 @@ pagos-ruc/
 │   ├── cronograma.js     # fechas oficiales
 │   ├── fechas.js         # días restantes y estados
 │   ├── consulta.js       # explica el resultado de la consulta de SUNAT
-│   ├── ia.js             # preguntas a Gemini
 │   ├── preguntas.js      # respuestas con los datos de la app
 │   ├── recordatorio.js   # archivo .ics para el calendario
 │   └── almacenamiento.js # leer, guardar y revisar copias
@@ -88,13 +87,10 @@ Se abre con **Ver meses**, en Inicio.
 1. Botón para abrir la "Consulta general" de SUNAT.
 2. Checklist por año (2026 y 2027). Al elegir un año salen sus 12 meses. Con **Editar** aparecen las casillas para marcarlos.
 
-### Preguntar
+### Preguntas
 
-- Se abre con **Preguntar**, junto al nombre.
-- Las preguntas sugeridas se responden con reglas fijas y los datos de la app (`js/preguntas.js`).
-- Las preguntas escritas van a Gemini (`js/ia.js`, nivel gratuito: primero `gemini-3.5-flash-lite` y, si no responde, otros dos) si la persona activó su propia clave. Sin clave o sin límite, responde la app.
-- Google recibe la pregunta y los meses pagados y pendientes, nunca el nombre. Los números largos, como un RUC o DNI, se ocultan.
-- La clave de Gemini se guarda solo en el navegador (`pagos-ruc-clave-ia`), no va en la copia de los datos y nunca se escribe en el código. Para activar otro navegador se copia un enlace `#activar-ia=CLAVE`.
+- Se abre con **Preguntas**, junto al nombre.
+- Son preguntas frecuentes fijas. Se responden con los datos de la app (`js/preguntas.js`), sin inteligencia artificial, sin claves y sin internet.
 
 ### Checklist y extensión
 
