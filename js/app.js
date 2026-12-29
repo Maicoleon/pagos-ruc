@@ -255,6 +255,7 @@ function verPagar(hoy, persona, periodo) {
     crear("h1", { tabindex: "-1" }, `Pago de ${persona.nombre}`),
     crear("p", { class: "dias" }, nombrePeriodo(periodo)),
     crear("p", {}, textoPlazo(mes)),
+    abrir,
     pregunta,
     crear("section", { class: "tarjeta" },
       crear("h2", {}, "Qué hacer en SUNAT"),
@@ -262,7 +263,6 @@ function verPagar(hoy, persona, periodo) {
       crear("details", {},
         crear("summary", {}, "¿No sale el formulario 1611?"),
         crear("p", {}, `${AYUDA_FORMULARIO} Estos pasos son para el Nuevo RUS: en otro régimen cambian.`))),
-    abrir,
     crear("p", { class: "suave" }, "Escribe la clave solo en la página de SUNAT, nunca en esta app."),
     crear("a", { class: "boton", href: `#${origen}` }, "Volver")
   ];

@@ -98,10 +98,14 @@ public class WidgetPagos extends AppWidgetProvider {
             vacio.setViewVisibility(R.id.etiqueta, View.GONE);
             caja.addView(R.id.caja, vacio);
         }
-        Intent abrir = new Intent(contexto, MainActivity.class);
-        caja.setOnClickPendingIntent(R.id.caja, PendingIntent.getActivity(contexto, 0, abrir,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         return caja;
+    }
+
+    /** Al tocar: la pantalla para pagar ese mes o, si no hay mes, el inicio de la app. */
+    private static PendingIntent alTocar(Context contexto, String ruta) {
+        Intent abrir = new Intent(contexto, MainActivity.class).putExtra(MainActivity.RUTA, ruta);
+        return PendingIntent.getActivity(contexto, ruta.hashCode(), abrir,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static RemoteViews bloque(Context contexto, JSONObject persona, LocalDate hoy) {
@@ -119,8 +123,13 @@ public class WidgetPagos extends AppWidgetProvider {
             String titulo = nombre + (dias == 0 ? ": vence" : dias == 1 ? ": falta" : ": faltan");
             String faltan = dias == 0 ? "Hoy" : dias == 1 ? "1 día" : dias + " días";
             int fondo = dias <= 1 ? R.drawable.fondo_rojo : dias <= 7 ? R.drawable.fondo_ambar : R.drawable.fondo_azul;
-            return bloque(contexto, titulo, faltan,
+            RemoteViews vista = bloque(contexto, titulo, faltan,
                     mes.optString("nombre") + "\nVence el " + vence.format(FECHA), fondo);
+            if (mes.has("periodo")) {
+                vista.setOnClickPendingIntent(R.id.bloque, alTocar(contexto,
+                        "pagar/" + persona.optString("id") + "/" + mes.optString("periodo")));
+            }
+            return vista;
         }
         return bloque(contexto, nombre, "Sin fecha", "Aún no hay un próximo pago con fecha.", R.drawable.fondo_gris);
     }
@@ -131,6 +140,7 @@ public class WidgetPagos extends AppWidgetProvider {
         vista.setTextViewText(R.id.dias, dias);
         vista.setTextViewText(R.id.detalle, detalle);
         vista.setInt(R.id.bloque, "setBackgroundResource", fondo);
+        vista.setOnClickPendingIntent(R.id.bloque, alTocar(contexto, "inicio"));
         return vista;
     }
 

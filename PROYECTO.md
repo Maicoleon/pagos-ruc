@@ -129,7 +129,7 @@ Se abre con **Ver meses**, en Inicio.
 
 - La carpeta `android/` es una app pequeña que muestra la app web publicada y agrega un widget con los días que faltan para el próximo pago de cada persona.
 - Los cambios de la app web llegan solos. Solo hace falta un APK nuevo si cambia la carpeta `android/`: se sube `versionCode`, se arma con `gradlew assembleRelease` y se publica en GitHub como `pagos-ruc.apk`. Se instala encima, sin desinstalar.
-- La app web le envía al widget los meses sin pagar que aún no vencen (`js/android.js`, `resumenWidget`). El widget cuenta los días por su cuenta y cambia a medianoche.
+- La app web le envía al widget los meses sin pagar que aún no vencen (`js/android.js`, `resumenWidget`). El widget cuenta los días por su cuenta y cambia a medianoche. Al tocarlo se abre **Pagar** con el mes de esa persona.
 - SUNAT y los demás enlaces se abren en el navegador, nunca dentro de la app.
 - La firma está fuera del proyecto, en la carpeta del usuario `PagosRUC-firma`. No se sube a GitHub. Sin ella no se puede actualizar la app instalada.
 

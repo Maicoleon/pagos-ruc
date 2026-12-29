@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 
 /** Muestra la app web publicada. SUNAT y los demás enlaces se abren en el navegador, nunca aquí. */
 public class MainActivity extends Activity {
+    static final String RUTA = "ruta";
     private static final int ELEGIR = 1;
     private static final int CREAR = 2;
 
@@ -47,7 +48,22 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Paginas());
         web.setWebChromeClient(new Archivos());
         setContentView(web);
-        if (estado == null || web.restoreState(estado) == null) web.loadUrl(BuildConfig.INICIO);
+        if (estado == null || web.restoreState(estado) == null) web.loadUrl(BuildConfig.INICIO + ruta(getIntent()));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String ruta = ruta(intent);
+        if (!ruta.isEmpty()) web.loadUrl(BuildConfig.INICIO + ruta);
+    }
+
+    /** Pantalla que pidió el widget. Solo se aceptan las de pagar un mes y el inicio. */
+    private static String ruta(Intent intent) {
+        boolean desdeRecientes = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        String ruta = intent.getStringExtra(RUTA);
+        if (desdeRecientes || ruta == null || !ruta.matches("inicio|pagar/[A-Za-z0-9-]+/\\d{4}-\\d{2}")) return "";
+        return "#" + ruta;
     }
 
     @Override

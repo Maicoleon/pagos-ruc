@@ -66,7 +66,7 @@ export function resumenWidget(personas, pagos, hoy) {
     const pagados = new Set(pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo));
     const meses = persona.digitoRuc === null ? [] : Object.keys(CRONOGRAMA).sort()
       .filter((periodo) => periodo >= inicioDe(persona) && !pagados.has(periodo))
-      .map((periodo) => ({ nombre: nombrePeriodo(periodo), vence: CRONOGRAMA[periodo][persona.digitoRuc] }))
+      .map((periodo) => ({ periodo, nombre: nombrePeriodo(periodo), vence: CRONOGRAMA[periodo][persona.digitoRuc] }))
       .filter((mes) => mes.vence >= hoy);
     return { id: persona.id, nombre: persona.nombre, digito: persona.digitoRuc !== null, meses };
   });
