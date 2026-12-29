@@ -59,6 +59,19 @@ export function proximoPago(persona, pagos, hoy) {
     .find((mes) => mes.vence && mes.dias >= 0) ?? null;
 }
 
+// Lo que necesita el widget de Android: por persona, los meses sin pagar que aún no vencen.
+// Lleva todos los que ya tienen fecha, para que la cuenta siga sola aunque no se abra la app.
+export function resumenWidget(personas, pagos, hoy) {
+  return personas.map((persona) => {
+    const pagados = new Set(pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo));
+    const meses = persona.digitoRuc === null ? [] : Object.keys(CRONOGRAMA).sort()
+      .filter((periodo) => periodo >= inicioDe(persona) && !pagados.has(periodo))
+      .map((periodo) => ({ nombre: nombrePeriodo(periodo), vence: CRONOGRAMA[periodo][persona.digitoRuc] }))
+      .filter((mes) => mes.vence >= hoy);
+    return { id: persona.id, nombre: persona.nombre, digito: persona.digitoRuc !== null, meses };
+  });
+}
+
 // Abre Google Calendar con el recordatorio ya escrito. La persona solo toca Guardar.
 export function enlaceCalendario(persona, { periodo, vence, dias }) {
   const antes = DIAS_ANTES.filter((n) => n <= dias);

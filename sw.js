@@ -4,7 +4,7 @@ const GUARDADO = "pagos-ruc-app";
 const ESPERA_MAXIMA = 5000;
 const ARCHIVOS = [
   "./", "css/estilos.css", "manifest.webmanifest",
-  "js/app.js", "js/almacenamiento.js", "js/config.js", "js/consulta.js", "js/cronograma.js",
+  "js/android.js", "js/app.js", "js/almacenamiento.js", "js/config.js", "js/consulta.js", "js/cronograma.js",
   "js/fechas.js", "js/preguntas.js", "js/recordatorio.js",
   "icons/icono-192.png", "icons/icono-512.png"
 ];

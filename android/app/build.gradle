@@ -1,0 +1,44 @@
+plugins { id "com.android.application" version "9.5.3" }
+
+// La firma vive fuera del proyecto y no se sube a GitHub. Sin ella no se pueden publicar actualizaciones.
+def archivoFirma = new File(System.getProperty("user.home"), "PagosRUC-firma/firma.properties")
+def firma = new Properties()
+if (archivoFirma.exists()) archivoFirma.withInputStream { firma.load(it) }
+
+android {
+    namespace = "io.github.maicoleon.pagosruc"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "io.github.maicoleon.pagosruc"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+        buildConfigField "String", "INICIO", '"https://maicoleon.github.io/pagos-ruc/"'
+    }
+    buildFeatures { buildConfig = true }
+    signingConfigs {
+        if (archivoFirma.exists()) {
+            propia {
+                storeFile = new File(archivoFirma.parentFile, firma.archivo)
+                storePassword = firma.clave
+                keyAlias = firma.alias
+                keyPassword = firma.clave
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // Para probar en el emulador con los archivos de la computadora.
+            applicationIdSuffix = ".prueba"
+            buildConfigField "String", "INICIO", '"http://10.0.2.2:8123/"'
+        }
+        release { if (archivoFirma.exists()) signingConfig = signingConfigs.propia }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds = false }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app">Pagos RUC</string>
+    <string name="widget">Próximo pago</string>
+    <string name="widget_detalle">Cuántos días faltan para el próximo pago del RUC.</string>
+</resources>

@@ -12,7 +12,10 @@ import {
   leerResultado, analizar, esCompleto, detalleMes, listaMeses
 } from "./consulta.js";
 import { preguntasFrecuentes } from "./preguntas.js";
-import { avisosPendientes, crearICS, enlaceCalendario, proximoPago } from "./recordatorio.js";
+import {
+  avisosPendientes, crearICS, enlaceCalendario, proximoPago, resumenWidget
+} from "./recordatorio.js";
+import { android, URL_APK } from "./android.js";
 
 const SIMBOLO = { "pagado": "✓", "vencido": "!", "por-vencer": "…", "al-dia": "…", "sin-fecha": "?" };
 
@@ -58,7 +61,12 @@ function aplicar(nuevos) {
     return false;
   }
   datos = nuevos;
+  actualizarWidget();
   return true;
+}
+
+function actualizarWidget() {
+  android?.actualizarWidget(JSON.stringify(resumenWidget(datos.personas, datos.pagos, hoyLima())));
 }
 
 function irA(vista, ...argumentosAviso) {
@@ -455,7 +463,7 @@ function pasosPegar() {
       boton("Pegar resultado de SUNAT", async () => {
         let texto;
         try {
-          texto = await navigator.clipboard.readText();
+          texto = android ? android.leerCopiado() : await navigator.clipboard.readText();
         } catch {
           // Sin permiso para leer lo copiado, se pega a mano.
           manual.hidden = false;
@@ -482,13 +490,15 @@ function enlaceConsulta() {
 // Al volver de SUNAT, lee solo lo copiado. Únicamente si la persona ya dio permiso con el botón
 // y abrió SUNAT desde aquí hace poco. Lo que no sea un resultado se ignora.
 async function leerAlVolver() {
-  if (!esCelular || leyendo || !datos || document.hidden || !document.hasFocus()) return;
+  if (!esCelular || leyendo || !datos || document.hidden || !(android || document.hasFocus())) return;
   if (!(Date.now() - Number(sessionStorage.getItem(MARCA_SUNAT)) < PLAZO_SUNAT)) return;
   leyendo = true;
   try {
-    const permiso = await navigator.permissions.query({ name: "clipboard-read" });
-    if (permiso.state !== "granted") return;
-    const texto = await navigator.clipboard.readText();
+    if (!android) {
+      const permiso = await navigator.permissions.query({ name: "clipboard-read" });
+      if (permiso.state !== "granted") return;
+    }
+    const texto = android ? android.leerCopiado() : await navigator.clipboard.readText();
     if (texto === ultimoPegado) return;
     const resultado = leerResultado(texto);
     if (resultado?.desde && resultado.ultimoDigito !== null) recibirPegado(texto);
@@ -826,6 +836,7 @@ function verAjustes() {
 }
 
 function descargar(nombre, tipo, texto) {
+  if (android) return android.guardarArchivo(nombre, tipo.split(";")[0], texto);
   const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
   const enlace = crear("a", { href: url, download: nombre });
   document.body.append(enlace);
@@ -866,7 +877,18 @@ function seccionCalendario() {
       boton("Agregar a mi calendario", descargarRecordatorio, { class: "boton principal" }),
       crear("p", { class: "suave" }, "Se descarga un archivo: ábrelo y guarda los avisos."));
   }
-  if (esCelular) {
+  if (android) {
+    seccion.append(
+      crear("h3", {}, "Widget"),
+      crear("p", { class: "suave" }, "Muestra en tu pantalla de inicio cuántos días faltan."),
+      ...datos.personas.map((p) =>
+        boton(`Poner widget de ${p.nombre}`, () => android.ponerWidget(p.id))));
+  } else if (esAndroid) {
+    seccion.append(
+      crear("h3", {}, "Widget"),
+      crear("p", { class: "suave" }, "Para verlo en tu pantalla de inicio, instala la app para Android. Antes, exporta una copia de tus datos aquí abajo."),
+      enlaceExterno("Descargar app para Android", URL_APK, "boton"));
+  } else if (esCelular) {
     seccion.append(crear("details", {},
       crear("summary", {}, "Verlo en la pantalla de inicio (widget)"),
       crear("p", {}, "Después de agregarlo, mantén el dedo en un espacio vacío de la pantalla de inicio y agrega el widget de tu calendario. Ahí saldrán los avisos.")));
@@ -907,7 +929,7 @@ function seccionCopia() {
 
 function exportarCopia() {
   descargar(`pagos-ruc-${hoyLima()}.json`, "application/json", JSON.stringify(datos, null, 2));
-  avisar("Copia creada. Búscala en tus descargas.");
+  avisar(android ? "Elige dónde guardar la copia." : "Copia creada. Búscala en tus descargas.");
 }
 
 async function importarCopia(archivo) {
@@ -978,6 +1000,7 @@ function mostrar() {
   const { nombre, ver, datosRuta } = rutaActual();
   if (["inicio", "faltan", "historial"].includes(nombre)) origen = nombre;
   contenido.replaceChildren(...ver(hoyLima(), ...datosRuta));
+  actualizarWidget();
   for (const enlace of document.querySelectorAll("nav a")) {
     if (enlace.hash === `#${nombre}`) enlace.setAttribute("aria-current", "page");
     else enlace.removeAttribute("aria-current");

@@ -33,6 +33,7 @@ pagos-ruc/
 ├── index.html
 ├── css/estilos.css
 ├── js/
+│   ├── android.js        # conexión con la app Android
 │   ├── app.js            # interfaz y eventos
 │   ├── config.js         # enlace a SUNAT y pasos
 │   ├── cronograma.js     # fechas oficiales
@@ -42,6 +43,7 @@ pagos-ruc/
 │   ├── recordatorio.js   # archivo .ics para el calendario
 │   └── almacenamiento.js # leer, guardar y revisar copias
 ├── icons/                # 192x192 y 512x512
+├── android/              # app Android con el widget
 ├── manifest.webmanifest
 └── sw.js
 ```
@@ -122,6 +124,14 @@ Se abre con **Ver meses**, en Inicio.
 - Nombre, último dígito del RUC y mes de activación, por persona. El mes de activación (`activacion`) oculta los meses anteriores en toda la app; los pagos ya anotados no se borran y vuelven si se quita.
 - Exportar e importar una copia de los datos en JSON.
 - Recordatorio del próximo pago de cada persona, 7 días y 1 día antes. No incluye los vencidos. En Android abre Google Calendar con el aviso escrito; en iPhone y computadora descarga un `.ics`.
+
+### App Android y widget
+
+- La carpeta `android/` es una app pequeña que muestra la app web publicada y agrega un widget con los días que faltan para el próximo pago de cada persona.
+- Los cambios de la app web llegan solos. Solo hace falta un APK nuevo si cambia la carpeta `android/`: se sube `versionCode`, se arma con `gradlew assembleRelease` y se publica en GitHub como `pagos-ruc.apk`. Se instala encima, sin desinstalar.
+- La app web le envía al widget los meses sin pagar que aún no vencen (`js/android.js`, `resumenWidget`). El widget cuenta los días por su cuenta y cambia a medianoche.
+- SUNAT y los demás enlaces se abren en el navegador, nunca dentro de la app.
+- La firma está fuera del proyecto, en la carpeta del usuario `PagosRUC-firma`. No se sube a GitHub. Sin ella no se puede actualizar la app instalada.
 
 ## 5. Cronograma
 
@@ -214,7 +224,7 @@ El registro de `pagos` es un ejemplo: la app debe iniciar con `"pagos": []`. Sol
 
 ## 9. Límites conocidos
 
-- Una PWA no crea widgets de Android. El widget sería un proyecto aparte. Mientras tanto, los avisos se ven en el widget del calendario del celular.
+- Una PWA no crea widgets. En Android los pone la app de la carpeta `android/`. En iPhone, los avisos se ven en el widget del calendario.
 - Sin servidor, la app no puede garantizar avisos cuando está cerrada. Por eso se usa el recordatorio `.ics`.
 - El historial no se comparte entre celulares. Hacerlo requiere un servidor e inicio de sesión.
 - Borrar los datos del navegador borra el historial. Conviene exportar una copia.
@@ -227,7 +237,8 @@ El registro de `pagos` es un ejemplo: la app debe iniciar con `"pagos": []`. Sol
 - [x] **Fase 4, preparación:** ícono, instalación y uso sin internet.
 - [x] **Fase 4, publicación:** https://maicoleon.github.io/pagos-ruc/ (28/12/2026), con su dirección en `manifest.json`.
 - [ ] **Fase 4, celulares:** instalar y probar en el celular del usuario y después en los de papá y mamá.
-- [ ] **Después:** widget e historial compartido.
+- [x] **App Android con widget:** carpeta `android/`, APK en las publicaciones (releases) de GitHub.
+- [ ] **Después:** historial compartido.
 
 ## 11. Pruebas de aceptación
 

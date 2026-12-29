@@ -1,0 +1,10 @@
+<resources>
+    <color name="fondo">#12171D</color>
+    <style name="Tema" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="TemaDialogo" parent="android:Theme.DeviceDefault.Dialog" />
+</resources>
