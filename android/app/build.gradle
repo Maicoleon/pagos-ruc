@@ -32,7 +32,7 @@ android {
         debug {
             // Para probar en el emulador con los archivos de la computadora.
             applicationIdSuffix = ".prueba"
-            buildConfigField "String", "INICIO", '"http://10.0.2.2:8123/"'
+            buildConfigField "String", "INICIO", "\"${findProperty('inicio') ?: 'http://10.0.2.2:8123/'}\""
         }
         release { if (archivoFirma.exists()) signingConfig = signingConfigs.propia }
     }
