@@ -125,7 +125,7 @@ Se abre con **Ver meses**, en Inicio.
 
 - Nombre, último dígito del RUC y primer periodo a controlar, por persona.
 - Exportar e importar una copia de los datos en JSON.
-- Descargar un recordatorio `.ics` para el calendario, 7 días y 1 día antes.
+- Recordatorio del próximo pago de cada persona, 7 días y 1 día antes. No incluye los vencidos. En Android abre Google Calendar con el aviso escrito; en iPhone y computadora descarga un `.ics`.
 
 ## 5. Cronograma
 
@@ -215,7 +215,7 @@ El registro de `pagos` es un ejemplo: la app debe iniciar con `"pagos": []`. Sol
 
 ## 9. Límites conocidos
 
-- Una PWA no crea widgets de Android. El widget sería un proyecto aparte.
+- Una PWA no crea widgets de Android. El widget sería un proyecto aparte. Mientras tanto, los avisos se ven en el widget del calendario del celular.
 - Sin servidor, la app no puede garantizar avisos cuando está cerrada. Por eso se usa el recordatorio `.ics`.
 - El historial no se comparte entre celulares. Hacerlo requiere un servidor e inicio de sesión.
 - Borrar los datos del navegador borra el historial. Conviene exportar una copia.

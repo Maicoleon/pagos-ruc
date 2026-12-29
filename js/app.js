@@ -15,7 +15,7 @@ import {
   URL_CLAVE, borrarClave, enlaceActivar, guardarClave, leerClave, pareceClave, preguntarIA
 } from "./ia.js";
 import { SUGERENCIAS, responder } from "./preguntas.js";
-import { avisosPendientes, crearICS } from "./recordatorio.js";
+import { avisosPendientes, crearICS, enlaceCalendario, proximoPago } from "./recordatorio.js";
 
 const NOMBRE_ESTADO = {
   "pagado": "Pagado",
@@ -907,11 +907,43 @@ function descargar(nombre, tipo, texto) {
 }
 
 function seccionCalendario() {
-  return crear("section", { class: "tarjeta" },
+  const hoy = hoyLima();
+  const esAndroid = /Android/i.test(navigator.userAgent);
+  const proximos = datos.personas.map((persona) => ({
+    persona, mes: persona.digitoRuc === null ? null : proximoPago(persona, datos.pagos, hoy)
+  }));
+  const seccion = crear("section", { class: "tarjeta" },
     crear("h2", {}, "Recordatorio"),
-    crear("p", {}, "Descarga avisos para tu calendario, 7 días y 1 día antes de cada vencimiento sin pagar."),
-    crear("p", { class: "suave" }, "Después, abre el archivo con tu calendario. Si cambias los ajustes o hay fechas nuevas, descárgalo otra vez."),
-    boton("Descargar recordatorio", descargarRecordatorio));
+    crear("p", { class: "suave" }, "Solo los próximos pagos, no los vencidos. Te avisa 7 días y 1 día antes."),
+    crear("ul", { class: "meses" }, ...proximos.map(({ persona, mes }) => {
+      const fila = crear("li", {}, crear("strong", {}, persona.nombre));
+      if (!mes) {
+        fila.append(crear("p", {}, persona.digitoRuc === null
+          ? "Falta elegir el último dígito de su RUC."
+          : "No hay un próximo pago con fecha conocida."));
+        return fila;
+      }
+      fila.append(crear("p", {}, `${nombrePeriodo(mes.periodo)}: vence el ${fechaCorta(mes.vence)}. ${textoDias(mes)}.`));
+      const enlace = esAndroid && enlaceCalendario(persona, mes);
+      if (enlace) {
+        const el = enlaceExterno("Agregar a mi calendario", enlace, "boton principal");
+        el.setAttribute("aria-label", `Agregar a mi calendario el pago de ${persona.nombre}`);
+        fila.append(el);
+      }
+      return fila;
+    })));
+  // En iPhone y en la computadora, un solo archivo lleva los avisos de los dos.
+  if (!esAndroid && proximos.some(({ mes }) => mes)) {
+    seccion.append(
+      boton("Agregar a mi calendario", descargarRecordatorio, { class: "boton principal" }),
+      crear("p", { class: "suave" }, "Se descarga un archivo: ábrelo y guarda los avisos."));
+  }
+  if (esCelular) {
+    seccion.append(crear("details", {},
+      crear("summary", {}, "Verlo en la pantalla de inicio (widget)"),
+      crear("p", {}, "Después de agregarlo, mantén el dedo en un espacio vacío de la pantalla de inicio y agrega el widget de tu calendario. Ahí saldrán los avisos.")));
+  }
+  return seccion;
 }
 
 function descargarRecordatorio() {

@@ -48,6 +48,33 @@ export function avisosPendientes(personas, pagos, hoy) {
   return avisos;
 }
 
+// El siguiente mes sin pagar que todavía no vence. Los vencidos no se incluyen.
+export function proximoPago(persona, pagos, hoy) {
+  const pagados = new Set(
+    pagos.filter((p) => p.personaId === persona.id).map((p) => p.periodo)
+  );
+  return Object.keys(CRONOGRAMA).sort()
+    .filter((periodo) => periodo >= persona.desde && !pagados.has(periodo))
+    .map((periodo) => estadoPeriodo(periodo, persona.digitoRuc, false, hoy))
+    .find((mes) => mes.vence && mes.dias >= 0) ?? null;
+}
+
+// Abre Google Calendar con el recordatorio ya escrito. La persona solo toca Guardar.
+export function enlaceCalendario(persona, { periodo, vence, dias }) {
+  const antes = DIAS_ANTES.filter((n) => n <= dias);
+  if (!antes.length) return null;
+  const fecha = sinGuiones(sumarDias(vence, -antes[0]));
+  const datos = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Pagar RUC de ${persona.nombre} (vence el ${fechaCorta(vence)})`,
+    dates: `${fecha}${HORA_INICIO}/${fecha}${HORA_FIN}`,
+    details: `Periodo ${nombrePeriodo(periodo)}. Si ya pagaste, ignora este aviso.`
+  });
+  // Se repite una vez: 7 días antes y 1 día antes.
+  if (antes.length > 1) datos.set("recur", `RRULE:FREQ=DAILY;INTERVAL=${antes[0] - antes[1]};COUNT=2`);
+  return `https://calendar.google.com/calendar/render?${datos}`;
+}
+
 export function crearICS(avisos) {
   const creado = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const lineas = [
