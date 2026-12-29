@@ -1116,6 +1116,11 @@ try {
   avisar("Este navegador no permite guardar datos. Prueba fuera del modo privado.");
 }
 
+// Instalada en el celular: pide que no se borren los pagos ni la clave de la IA si falta espacio.
+if (matchMedia("(display-mode: standalone)").matches) {
+  navigator.storage?.persist?.().catch(() => {});
+}
+
 // Sin internet e instalable, solo en la versión publicada. En la computadora de desarrollo
 // no se usa, porque Live Server comparte la dirección con otros proyectos.
 if (location.protocol === "https:" && "serviceWorker" in navigator) {
